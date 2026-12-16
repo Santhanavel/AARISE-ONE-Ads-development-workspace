@@ -2,12 +2,14 @@
 
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { CREATIVE_COPY_GUIDELINES, CTA_PRESETS } from "@aarise/contracts";
 import { AppShell, type AppShellUser } from "@/components/app-shell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { CreativePreview } from "@/components/ui/creative-preview";
 
 interface CreativeItem {
   id: string;
@@ -35,12 +37,17 @@ function CreativesInner() {
   const [campaigns, setCampaigns] = React.useState<{ id: string; name: string }[]>([]);
   const [campaignId, setCampaignId] = React.useState("");
   const [name, setName] = React.useState("");
-  const [format, setFormat] = React.useState<"text" | "native" | "image_banner" | "video" | "sponsored_listing">("text");
+  const [format, setFormat] = React.useState<
+    "native" | "product_card" | "image_banner" | "video" | "text" | "sponsored_listing"
+  >("native");
   const [headline, setHeadline] = React.useState("");
   const [body, setBody] = React.useState("");
-  const [ctaText, setCtaText] = React.useState("Learn More");
+  const [ctaText, setCtaText] = React.useState<string>(CTA_PRESETS[0]);
   const [destinationUrl, setDestinationUrl] = React.useState("https://example.com");
   const [assetId, setAssetId] = React.useState<string | null>(null);
+  const [badgeText, setBadgeText] = React.useState("");
+  const [categoryLabel, setCategoryLabel] = React.useState("");
+  const [priceInr, setPriceInr] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
   const [msg, setMsg] = React.useState<string | null>(null);
 
@@ -179,51 +186,85 @@ function CreativesInner() {
                       onChange={(e) =>
                         setFormat(
                           e.target.value as
-                            | "text"
                             | "native"
+                            | "product_card"
                             | "image_banner"
                             | "video"
+                            | "text"
                             | "sponsored_listing",
                         )
                       }
                       className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                     >
-                      <option value="text">Text Ad</option>
-                      <option value="native">Native Card</option>
+                      <option value="native">Native Sponsored Card (Primary)</option>
+                      <option value="product_card">Product / Service Card</option>
                       <option value="image_banner">Image Banner</option>
                       <option value="video">Video</option>
+                      <option value="text">Text Ad</option>
                       <option value="sponsored_listing">Sponsored Listing</option>
                     </select>
                   </div>
                 </div>
 
                 <div>
-                  <Label htmlFor="headline">Headline</Label>
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="headline">Headline</Label>
+                    <span className="text-[11px] text-slate-500">
+                      {headline.length}/{CREATIVE_COPY_GUIDELINES.headlineMax} (rec:{" "}
+                      {CREATIVE_COPY_GUIDELINES.headlineRecommendedMin}–
+                      {CREATIVE_COPY_GUIDELINES.headlineRecommendedMax})
+                    </span>
+                  </div>
                   <Input
                     id="headline"
                     required
+                    maxLength={
+                      format === "native" || format === "product_card"
+                        ? CREATIVE_COPY_GUIDELINES.headlineMax
+                        : 90
+                    }
                     value={headline}
                     onChange={(e) => setHeadline(e.target.value)}
+                    placeholder="Crack TNPSC Group 2 Faster"
                   />
                 </div>
                 <div>
-                  <Label htmlFor="body">Body copy</Label>
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="body">Description</Label>
+                    <span className="text-[11px] text-slate-500">
+                      {body.length}/{CREATIVE_COPY_GUIDELINES.bodyMax} (rec:{" "}
+                      {CREATIVE_COPY_GUIDELINES.bodyRecommendedMin}–
+                      {CREATIVE_COPY_GUIDELINES.bodyRecommendedMax})
+                    </span>
+                  </div>
                   <Input
                     id="body"
                     required
+                    maxLength={
+                      format === "native" || format === "product_card"
+                        ? CREATIVE_COPY_GUIDELINES.bodyMax
+                        : 240
+                    }
                     value={body}
                     onChange={(e) => setBody(e.target.value)}
+                    placeholder="Daily mock tests and curated notes for aspirants."
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <Label htmlFor="ctaText">CTA text</Label>
-                    <Input
+                    <Label htmlFor="ctaText">CTA preset</Label>
+                    <select
                       id="ctaText"
-                      required
                       value={ctaText}
                       onChange={(e) => setCtaText(e.target.value)}
-                    />
+                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                    >
+                      {CTA_PRESETS.map((preset) => (
+                        <option key={preset} value={preset}>
+                          {preset}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                   <div>
                     <Label htmlFor="destinationUrl">Destination URL</Label>
@@ -237,9 +278,56 @@ function CreativesInner() {
                   </div>
                 </div>
 
+                {format === "product_card" && (
+                  <div className="grid grid-cols-3 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                    <div>
+                      <Label htmlFor="badgeText">Badge (opt)</Label>
+                      <Input
+                        id="badgeText"
+                        maxLength={24}
+                        value={badgeText}
+                        onChange={(e) => setBadgeText(e.target.value)}
+                        placeholder="Popular"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="categoryLabel">Category (opt)</Label>
+                      <Input
+                        id="categoryLabel"
+                        maxLength={40}
+                        value={categoryLabel}
+                        onChange={(e) => setCategoryLabel(e.target.value)}
+                        placeholder="Test Series"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="priceInr">Price INR (opt)</Label>
+                      <Input
+                        id="priceInr"
+                        type="number"
+                        min={0}
+                        value={priceInr}
+                        onChange={(e) => setPriceInr(e.target.value)}
+                        placeholder="499"
+                      />
+                    </div>
+                  </div>
+                )}
+
                 <div>
-                  <Label htmlFor="assetFile">Image asset (PNG/JPEG/WEBP, max 2MB)</Label>
-                  <Input id="assetFile" type="file" accept="image/png,image/jpeg,image/webp" onChange={handleAssetUpload} />
+                  <Label htmlFor="assetFile">
+                    Media asset ({format === "video" ? "MP4/WebM, max 10MB" : "PNG/JPEG/WEBP, max 2MB"})
+                  </Label>
+                  <Input
+                    id="assetFile"
+                    type="file"
+                    accept={
+                      format === "video"
+                        ? "video/mp4,video/webm"
+                        : "image/png,image/jpeg,image/webp"
+                    }
+                    onChange={handleAssetUpload}
+                  />
                 </div>
 
                 <Button type="submit" disabled={!campaignId}>
@@ -251,28 +339,31 @@ function CreativesInner() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Live Ad Preview</CardTitle>
+              <CardTitle>Live IWin Preview (Shared SDK Renderer)</CardTitle>
             </CardHeader>
-            <CardContent>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    Sponsored
-                  </span>
-                  <span className="text-[11px] text-slate-400">{format}</span>
-                </div>
-                <p className="font-semibold text-slate-900">
-                  {headline || "Your headline appears here"}
-                </p>
-                <p className="text-sm text-slate-600">
-                  {body || "Your descriptive ad copy appears here."}
-                </p>
-                <div className="pt-1">
-                  <span className="inline-block rounded-md bg-brand-600 px-3 py-1.5 text-xs font-medium text-white">
-                    {ctaText || "Learn More"}
-                  </span>
-                </div>
-              </div>
+            <CardContent className="space-y-3">
+              <CreativePreview
+                format={format}
+                headline={headline}
+                body={body}
+                ctaText={ctaText}
+                destinationUrl={destinationUrl}
+                advertiserDisplayName="Your Verified Brand"
+                productMetadata={
+                  format === "product_card"
+                    ? {
+                        ...(badgeText ? { badgeText } : {}),
+                        ...(categoryLabel ? { categoryLabel } : {}),
+                        ...(priceInr ? { priceMinor: Math.round(Number(priceInr) * 100), currency: "INR" } : {}),
+                      }
+                    : undefined
+                }
+                controls
+              />
+              <p className="text-[11px] text-slate-500">
+                Rendered with the exact @aarise/sdk-web contract used on IWin. Note: custom logo
+                asset &amp; product card metadata persistence require Migration 0007 approval.
+              </p>
             </CardContent>
           </Card>
         </div>

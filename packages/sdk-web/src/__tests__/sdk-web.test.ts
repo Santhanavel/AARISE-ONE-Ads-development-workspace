@@ -378,4 +378,60 @@ describe("Phase 5 @aarise/sdk-web Safe Rendering, Tracking & Lifecycle", () => {
     await vi.advanceTimersByTimeAsync(MIN_REFRESH_INTERVAL_MS * 2);
     expect(callCount).toBe(2); // No requests after destroy
   });
+
+  it("renders ChatGPT Ads-inspired Native Sponsored Card & Product Card with server-resolved identity", () => {
+    const container = document.createElement("div");
+
+    const nativeCard = renderAdSafely(
+      container,
+      {
+        creativeId: "cr-native-stage3",
+        format: "native",
+        label: "Sponsored",
+        advertiserDisplayName: "AARISE Learning",
+        headline: "Crack TNPSC Group 2",
+        body: "Daily mock tests and curated notes for aspirants.",
+        ctaText: "Enroll Now",
+        destinationUrl: "https://example.com/tnpsc",
+        isTest: true,
+        isHouseAd: false,
+      },
+      () => {},
+    );
+    expect(nativeCard).not.toBeNull();
+    expect(container.textContent).toContain("AARISE Learning");
+    expect(container.textContent).toContain("Sponsored (Test)");
+    expect(container.textContent).toContain("Crack TNPSC Group 2");
+    expect(container.textContent).toContain("Enroll Now");
+
+    const productCard = renderAdSafely(
+      container,
+      {
+        creativeId: "cr-prod-stage3",
+        format: "product_card",
+        label: "Sponsored",
+        advertiserDisplayName: "IWin Books",
+        headline: "UPSC Prelims Test Series",
+        body: "50 full-length GS & CSAT papers with explanations.",
+        ctaText: "Get Started",
+        destinationUrl: "https://example.com/upsc",
+        assetUrl: "https://cdn.example.com/book.png",
+        productMetadata: {
+          badgeText: "Popular",
+          categoryLabel: "Test Series",
+          priceMinor: 49900,
+          currency: "INR",
+        },
+        isTest: true,
+        isHouseAd: false,
+      },
+      () => {},
+    );
+    expect(productCard).not.toBeNull();
+    expect(container.textContent).toContain("IWin Books");
+    expect(container.textContent).toContain("Popular");
+    expect(container.textContent).toContain("Test Series");
+    expect(container.textContent).toContain("INR 499.00");
+    expect(container.querySelector("img")?.getAttribute("src")).toBe("https://cdn.example.com/book.png");
+  });
 });

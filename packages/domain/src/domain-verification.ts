@@ -65,6 +65,7 @@ export function normalizeAndValidateDomain(raw: string): string {
 export interface DnsResolver {
   resolveTxt(hostname: string): Promise<string[][]>;
   lookupAddresses(hostname: string): Promise<string[]>;
+  resolveCname?(hostname: string): Promise<string[]>;
 }
 
 export const nodeDnsResolver: DnsResolver = {
@@ -74,6 +75,13 @@ export const nodeDnsResolver: DnsResolver = {
   async lookupAddresses(hostname: string): Promise<string[]> {
     const records = await dns.lookup(hostname, { all: true });
     return records.map((r) => r.address);
+  },
+  async resolveCname(hostname: string): Promise<string[]> {
+    try {
+      return await dns.resolveCname(hostname);
+    } catch {
+      return [];
+    }
   },
 };
 

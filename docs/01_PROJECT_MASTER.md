@@ -7,10 +7,11 @@
 
 ## 1. Product Overview & Objectives
 
-**AARISE ONE Ads** is an independent, multi-tenant advertising technology platform that connects advertisers (who promote products and services) with publishers (who monetize websites and applications).
+**AARISE ONE Ads** is an independent advertising management and delivery platform owned by AARISE ONE. In the active development phase, **IWin** (AARISE ONE's competitive exam preparation platform for TNPSC, SSC, and UPSC) is the **sole active advertising destination**, operating as internal first-party inventory (`publisherOwnershipType = "first_party"`).
 
-- **First-Party & Third-Party Publishers:** Supports both AARISE ONE's own products (starting with **IWin**) and external third-party publishers through **one common publisher platform, one common SDK, one delivery engine, and one measurement system**.
-- **Core Architectural Principle:** IWin is a **first-party publisher (`publisherOwnershipType = "first_party"`)**, NOT the advertising network itself and NOT a separate publisher architecture. First-party ownership never bypasses eligibility, moderation, event validation, or academic privacy rules.
+- **Active Business Flow:** `Advertiser → AARISE ONE Ads → Super Admin Approval → Ad Delivery Engine → IWin → Measurement → Advertiser Analytics`.
+- **Third-Party Publisher Network (Deferred):** Self-service third-party publisher registration and the public Publisher Portal are deferred until advertiser demand and the IWin model are validated. Existing publisher schema tables remain preserved internally so future multi-publisher expansion stays clean without complicating the current product.
+- **Core Architectural Principle:** IWin uses the common delivery engine, SDK (`@aarise/sdk-web`), and measurement pipeline, and never bypasses eligibility, moderation, event validation, or academic privacy rules.
 
 ---
 

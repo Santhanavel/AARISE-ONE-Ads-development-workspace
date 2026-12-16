@@ -72,6 +72,8 @@ export const CampaignTargetingSchema = z.object({
   languages: z.array(z.string().trim().min(2).max(10)).min(1).default(["en"]),
   devices: z.array(z.enum(["desktop", "mobile", "tablet"])).min(1).default(["desktop", "mobile"]),
   contextualCategories: z.array(z.string().trim().min(2).max(64)).default([]),
+  contextualTopics: z.array(z.string().trim().min(2).max(64)).max(25).optional(),
+  excludedTopics: z.array(z.string().trim().min(2).max(64)).max(25).optional(),
 });
 export type CampaignTargeting = z.infer<typeof CampaignTargetingSchema>;
 
@@ -212,13 +214,66 @@ export type UpdateCampaignRequest = z.infer<typeof UpdateCampaignSchema>;
 // =============================================================================
 
 export const CreativeFormatSchema = z.enum([
+  "native",
+  "product_card",
   "image_banner",
   "video",
-  "native",
   "text",
   "sponsored_listing",
 ]);
 export type CreativeFormat = z.infer<typeof CreativeFormatSchema>;
+
+export const CTA_PRESETS = [
+  "Learn More",
+  "Explore",
+  "Enroll Now",
+  "Get Started",
+  "Shop Now",
+  "Book Demo",
+  "View Details",
+] as const;
+export const CtaPresetSchema = z.enum(CTA_PRESETS);
+export type CtaPreset = z.infer<typeof CtaPresetSchema>;
+
+export const CREATIVE_COPY_GUIDELINES = {
+  headlineMax: 50,
+  headlineRecommendedMin: 16,
+  headlineRecommendedMax: 24,
+  bodyMax: 100,
+  bodyRecommendedMin: 32,
+  bodyRecommendedMax: 48,
+} as const;
+
+export const ProductCardMetadataSchema = z.object({
+  priceMinor: z.number().int().nonnegative().optional(),
+  currency: CurrencyCodeSchema.default("INR"),
+  badgeText: z.string().trim().min(1).max(24).optional(),
+  categoryLabel: z.string().trim().min(1).max(40).optional(),
+});
+export type ProductCardMetadata = z.infer<typeof ProductCardMetadataSchema>;
+
+export const CommonCreativeFieldsSchema = z.object({
+  campaignId: UuidSchema,
+  name: z.string().trim().min(2).max(120),
+  headline: z.string().trim().min(3).max(CREATIVE_COPY_GUIDELINES.headlineMax),
+  body: z.string().trim().min(5).max(CREATIVE_COPY_GUIDELINES.bodyMax),
+  ctaText: CtaPresetSchema,
+  destinationUrl: z.string().trim().url().max(1000),
+  assetId: UuidSchema.nullable().optional(),
+});
+
+export const NativeSponsoredCardSchema = CommonCreativeFieldsSchema.extend({
+  format: z.literal("native"),
+  logoAssetId: UuidSchema.nullable().optional(),
+});
+export type NativeSponsoredCardInput = z.infer<typeof NativeSponsoredCardSchema>;
+
+export const ProductCardSchema = CommonCreativeFieldsSchema.extend({
+  format: z.literal("product_card"),
+  assetId: UuidSchema,
+  productMetadata: ProductCardMetadataSchema.optional(),
+});
+export type ProductCardInput = z.infer<typeof ProductCardSchema>;
 
 export const CreateCreativeSchema = z
   .object({
@@ -230,13 +285,21 @@ export const CreateCreativeSchema = z
     ctaText: z.string().trim().min(2).max(32),
     destinationUrl: z.string().trim().url().max(1000),
     assetId: UuidSchema.nullable().optional(),
+    logoAssetId: UuidSchema.nullable().optional(),
+    productMetadata: ProductCardMetadataSchema.optional(),
   })
   .superRefine((data, ctx) => {
-    if ((data.format === "image_banner" || data.format === "video") && !data.assetId) {
+    if (
+      (data.format === "image_banner" ||
+        data.format === "video" ||
+        data.format === "product_card") &&
+      !data.assetId
+    ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["assetId"],
-        message: "An uploaded media assetId is required for image_banner and video creatives",
+        message:
+          "An uploaded media assetId is required for image_banner, video, and product_card creatives",
       });
     }
   });

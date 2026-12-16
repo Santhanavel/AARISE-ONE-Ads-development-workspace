@@ -7,7 +7,7 @@ import { Menu, X } from "lucide-react";
 const NAV_LINKS = [
   { href: "#how-it-works", label: "How it works" },
   { href: "#advertisers", label: "Advertisers" },
-  { href: "#publishers", label: "Publishers" },
+  { href: "#iwin-inventory", label: "IWin Inventory" },
   { href: "#formats", label: "Ad formats" },
 ];
 

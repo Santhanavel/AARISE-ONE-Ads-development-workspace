@@ -2,14 +2,20 @@
 
 import * as React from "react";
 import { Film, ImageIcon, FileText } from "lucide-react";
+import { renderAdSafely, type RenderableProductMetadata } from "@aarise/sdk-web";
 import { cn } from "@/lib/cn";
 
 export interface CreativePreviewProps {
   format: string;
   assetUrl?: string | null;
+  logoAssetUrl?: string | null;
+  advertiserDisplayName?: string;
   headline?: string;
   body?: string;
   ctaText?: string;
+  destinationUrl?: string;
+  productMetadata?: RenderableProductMetadata;
+  isTest?: boolean;
   compact?: boolean;
   controls?: boolean;
   className?: string;
@@ -18,13 +24,66 @@ export interface CreativePreviewProps {
 export function CreativePreview({
   format,
   assetUrl,
+  logoAssetUrl,
+  advertiserDisplayName,
   headline,
   body,
   ctaText,
+  destinationUrl,
+  productMetadata,
+  isTest = true,
   compact = false,
   controls = false,
   className,
 }: CreativePreviewProps) {
+  const sdkContainerRef = React.useRef<HTMLDivElement>(null);
+
+  const useSdkCard = !compact && (format === "native" || format === "product_card");
+
+  React.useEffect(() => {
+    if (!useSdkCard || !sdkContainerRef.current) return;
+    const safeUrl =
+      destinationUrl && /^https?:\/\//i.test(destinationUrl)
+        ? destinationUrl
+        : "https://example.com";
+
+    renderAdSafely(
+      sdkContainerRef.current,
+      {
+        creativeId: "preview-card",
+        format: format === "product_card" ? "product_card" : "native",
+        label: "Sponsored",
+        headline: headline?.trim() || "Your Sponsored Headline",
+        body: body?.trim() || "Concise description of your offer for IWin learners.",
+        ctaText: ctaText?.trim() || "Learn More",
+        destinationUrl: safeUrl,
+        ...(assetUrl ? { assetUrl } : {}),
+        ...(logoAssetUrl ? { logoAssetUrl } : {}),
+        ...(advertiserDisplayName ? { advertiserDisplayName } : {}),
+        ...(productMetadata ? { productMetadata } : {}),
+        isTest,
+        isHouseAd: false,
+      },
+      () => {},
+    );
+  }, [
+    useSdkCard,
+    format,
+    headline,
+    body,
+    ctaText,
+    destinationUrl,
+    assetUrl,
+    logoAssetUrl,
+    advertiserDisplayName,
+    productMetadata,
+    isTest,
+  ]);
+
+  if (useSdkCard) {
+    return <div ref={sdkContainerRef} className={cn("w-full", className)} />;
+  }
+
   if (format === "image_banner" && assetUrl) {
     return (
       <div

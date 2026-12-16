@@ -1,6 +1,6 @@
 import { loadConfig } from "@aarise/config";
 import { CreateOrganizationSchema } from "@aarise/contracts";
-import { createOrganization, getUserOrganizations } from "@aarise/auth";
+import { AuthError, createOrganization, getUserOrganizations } from "@aarise/auth";
 import { buildRequestContext, getDb, jsonError, jsonSuccess, requireAuth } from "@/lib/server";
 
 export async function GET(req: Request) {
@@ -23,6 +23,13 @@ export async function POST(req: Request) {
     const body = CreateOrganizationSchema.parse(await req.json());
     const db = await getDb(config);
     const auth = await requireAuth(db);
+    if (body.capabilities.includes("publisher") && auth.staffRoles.length === 0) {
+      throw new AuthError(
+        "PUBLISHER_REGISTRATION_DEFERRED",
+        "Third-party publisher registration is not available. Only advertiser accounts can be created via self-service.",
+        403,
+      );
+    }
     const created = await createOrganization(db, auth.user.id, body, ctx);
     return jsonSuccess(created, 201, ctx.requestId);
   } catch (err) {

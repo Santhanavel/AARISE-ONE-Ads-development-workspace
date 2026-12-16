@@ -7,11 +7,41 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { CreativePreview } from "@/components/ui/creative-preview";
+
+interface LandingPageCheckItem {
+  id?: string;
+  creativeVersion?: number;
+  submittedUrl: string;
+  finalUrl: string | null;
+  httpStatus: number | null;
+  pageTitle: string | null;
+  metaDescription: string | null;
+  status: "passed" | "warning" | "failed";
+  securityWarnings: string[];
+  contentWarnings: string[];
+  checkedAt: string;
+}
 
 interface AdvQueuePayload {
   advertiserProfiles: Array<{ id: string; displayName: string; countryCode: string }>;
   campaigns: Array<{ id: string; name: string; pricingModel: string; totalBudgetMinor: number; currency: string }>;
-  creatives: Array<{ id: string; name: string; format: string; currentVersion: number }>;
+  creatives: Array<{
+    id: string;
+    name: string;
+    format: string;
+    currentVersion: number;
+    advertiserDisplayName?: string | null;
+    latestVersion?: {
+      headline: string;
+      body: string;
+      ctaText: string;
+      destinationUrl: string;
+      assetId: string | null;
+    } | null;
+    latestLandingPageCheck?: LandingPageCheckItem | null;
+    landingPageChecks?: LandingPageCheckItem[];
+  }>;
 }
 
 interface PubQueuePayload {
@@ -28,6 +58,7 @@ export default function AdminModerationPage() {
   const [pubQueue, setPubQueue] = React.useState<PubQueuePayload | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [msg, setMsg] = React.useState<string | null>(null);
+  const [checkingCreativeId, setCheckingCreativeId] = React.useState<string | null>(null);
 
   async function loadQueue() {
     setError(null);
@@ -88,6 +119,29 @@ export default function AdminModerationPage() {
     }
     setMsg(`Decision (${decision}) recorded.`);
     await loadQueue();
+  }
+
+  async function runLandingPageCheck(creativeId: string) {
+    setCheckingCreativeId(creativeId);
+    setError(null);
+    setMsg(null);
+    try {
+      const res = await fetch(
+        `/api/v1/admin/moderation/creatives/${creativeId}/landing-page-check`,
+        { method: "POST" },
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json?.error?.message ?? "Landing-page verification failed");
+        return;
+      }
+      setMsg(`Landing-page check completed (${json.data.result.status}).`);
+      await loadQueue();
+    } catch {
+      setError("Network error while verifying landing page");
+    } finally {
+      setCheckingCreativeId(null);
+    }
   }
 
   return (
@@ -175,32 +229,122 @@ export default function AdminModerationPage() {
               </CardHeader>
               <CardContent className="divide-y divide-slate-100">
                 {advQueue.creatives.map((cr) => (
-                  <div key={cr.id} className="py-3 flex items-center justify-between">
-                    <div>
-                      <span className="font-medium">{cr.name}</span>{" "}
-                      <Badge variant="info">
-                        {cr.format} v{cr.currentVersion}
-                      </Badge>
+                  <div key={cr.id} className="py-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium">{cr.name}</span>
+                          <Badge variant="info">
+                            {cr.format} v{cr.currentVersion}
+                          </Badge>
+                          {cr.advertiserDisplayName && (
+                            <Badge variant="neutral">Advertiser: {cr.advertiserDisplayName}</Badge>
+                          )}
+                        </div>
+                        {cr.latestVersion?.destinationUrl && (
+                          <p className="text-xs text-slate-500">
+                            Destination:{" "}
+                            <span className="font-mono text-slate-700">
+                              {cr.latestVersion.destinationUrl}
+                            </span>
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={checkingCreativeId === cr.id}
+                          onClick={() => runLandingPageCheck(cr.id)}
+                        >
+                          {checkingCreativeId === cr.id ? "Checking..." : "Verify Landing Page"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          onClick={() =>
+                            decide(`/api/v1/admin/moderation/creatives/${cr.id}`, "approve")
+                          }
+                        >
+                          Approve
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          onClick={() =>
+                            decide(`/api/v1/admin/moderation/creatives/${cr.id}`, "reject")
+                          }
+                        >
+                          Reject
+                        </Button>
+                      </div>
                     </div>
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        onClick={() =>
-                          decide(`/api/v1/admin/moderation/creatives/${cr.id}`, "approve")
-                        }
-                      >
-                        Approve
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="danger"
-                        onClick={() =>
-                          decide(`/api/v1/admin/moderation/creatives/${cr.id}`, "reject")
-                        }
-                      >
-                        Reject
-                      </Button>
-                    </div>
+                    {cr.latestLandingPageCheck && (
+                      <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-semibold text-slate-900">
+                            Landing-Page Check (v{cr.currentVersion})
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <Badge
+                              variant={
+                                cr.latestLandingPageCheck.status === "passed"
+                                  ? "success"
+                                  : cr.latestLandingPageCheck.status === "warning"
+                                    ? "warning"
+                                    : "danger"
+                              }
+                            >
+                              {cr.latestLandingPageCheck.status.toUpperCase()}
+                            </Badge>
+                            <span className="text-slate-500">
+                              HTTP {cr.latestLandingPageCheck.httpStatus ?? "N/A"} •{" "}
+                              {new Date(cr.latestLandingPageCheck.checkedAt).toLocaleString()}
+                            </span>
+                          </div>
+                        </div>
+                        <p className="text-slate-600">
+                          Submitted: <code>{cr.latestLandingPageCheck.submittedUrl}</code> → Final:{" "}
+                          <code>{cr.latestLandingPageCheck.finalUrl ?? "N/A"}</code>
+                        </p>
+                        <p className="text-slate-700">
+                          Title: <strong>{cr.latestLandingPageCheck.pageTitle ?? "None"}</strong> •
+                          Description: {cr.latestLandingPageCheck.metaDescription ?? "None"}
+                        </p>
+                        {cr.latestLandingPageCheck.securityWarnings.length > 0 && (
+                          <p className="text-rose-700">
+                            Security Warnings: {cr.latestLandingPageCheck.securityWarnings.join("; ")}
+                          </p>
+                        )}
+                        {cr.latestLandingPageCheck.contentWarnings.length > 0 && (
+                          <p className="text-amber-700">
+                            Content Warnings: {cr.latestLandingPageCheck.contentWarnings.join("; ")}
+                          </p>
+                        )}
+                        {cr.landingPageChecks && cr.landingPageChecks.length > 1 && (
+                          <p className="text-slate-500">
+                            Historical checks recorded: {cr.landingPageChecks.length}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    {cr.latestVersion && (
+                      <div className="max-w-md">
+                        <CreativePreview
+                          format={cr.format}
+                          headline={cr.latestVersion.headline}
+                          body={cr.latestVersion.body}
+                          ctaText={cr.latestVersion.ctaText}
+                          destinationUrl={cr.latestVersion.destinationUrl}
+                          advertiserDisplayName={cr.advertiserDisplayName ?? undefined}
+                          assetUrl={
+                            cr.latestVersion.assetId
+                              ? `/api/v1/public/assets/${cr.latestVersion.assetId}`
+                              : undefined
+                          }
+                          controls
+                        />
+                      </div>
+                    )}
                   </div>
                 ))}
               </CardContent>

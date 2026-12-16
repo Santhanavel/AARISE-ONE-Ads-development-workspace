@@ -19,6 +19,19 @@ export default function IwinDemoPage() {
   const slotRef = React.useRef<HTMLDivElement>(null);
   const cleanupRef = React.useRef<(() => void) | null>(null);
 
+  React.useEffect(() => {
+    fetch("/api/v1/dev/demo-ad-config")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        const iwin = json?.data?.iwin ?? json?.data;
+        if (!iwin) return;
+        setPublisherId((prev) => prev || iwin.publisherId || "");
+        setPropertyId((prev) => prev || iwin.propertyId || "");
+        setAdUnitId((prev) => prev || iwin.nativeAdUnitId || iwin.bannerAdUnitId || "");
+      })
+      .catch(() => {});
+  }, []);
+
   function mountIwinZone() {
     cleanupRef.current?.();
     setResultMsg(null);

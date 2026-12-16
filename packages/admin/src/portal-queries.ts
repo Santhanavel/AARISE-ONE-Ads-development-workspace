@@ -1,5 +1,5 @@
 import { desc, eq, inArray, sql } from "drizzle-orm";
-import { PERMISSIONS } from "@aarise/contracts";
+import { PERMISSIONS, type CreativeFormat } from "@aarise/contracts";
 import {
   adDecisions,
   adUnits,
@@ -269,6 +269,7 @@ export async function listAdminPublishers(
         const e = evStats.find((x) => x.propertyId === p.id);
         return {
           ...p,
+          adUnits: pUnits,
           adUnitCount: pUnits.length,
           approvedAdUnitCount: pUnits.filter((u) => u.approvalStatus === "approved").length,
           deliveries: Number(d?.deliveries ?? 0),
@@ -288,6 +289,60 @@ export async function listAdminPublishers(
       totalClicks: orgProps.reduce((acc, p) => acc + p.clicks, 0),
     };
   });
+}
+
+export async function updateAdminIwinAdUnit(
+  db: Database,
+  adUnitId: string,
+  staffUserId: string,
+  staffRoles: readonly string[],
+  mfaVerified: boolean,
+  updates: {
+    isActive?: boolean;
+    testModeEnabled?: boolean;
+    supportedFormats?: CreativeFormat[];
+    label?: "Sponsored" | "Advertisement";
+  },
+) {
+  requireStaffPermission(staffRoles, PERMISSIONS.ADMIN_REVIEW_PUBLISHER, mfaVerified);
+
+  const [existing] = await db
+    .select()
+    .from(adUnits)
+    .where(eq(adUnits.id, adUnitId))
+    .limit(1);
+
+  if (!existing) {
+    throw new AuthError("AD_UNIT_NOT_FOUND", "Ad unit not found", 404);
+  }
+
+  const [updated] = await db
+    .update(adUnits)
+    .set({
+      ...(typeof updates.isActive === "boolean" ? { isActive: updates.isActive } : {}),
+      ...(typeof updates.testModeEnabled === "boolean"
+        ? { testModeEnabled: updates.testModeEnabled }
+        : {}),
+      ...(updates.supportedFormats && updates.supportedFormats.length > 0
+        ? { supportedFormats: updates.supportedFormats }
+        : {}),
+      ...(updates.label ? { label: updates.label } : {}),
+      updatedAt: new Date(),
+    })
+    .where(eq(adUnits.id, adUnitId))
+    .returning();
+
+  await db.insert(auditLogs).values({
+    actorUserId: staffUserId,
+    organizationId: existing.organizationId,
+    action: "admin.iwin_ad_unit.updated",
+    targetType: "ad_unit",
+    targetId: adUnitId,
+    requestId: `admin-unit-${Date.now()}`,
+    metadata: { updates },
+  });
+
+  return updated;
 }
 
 export async function listAdminActivities(

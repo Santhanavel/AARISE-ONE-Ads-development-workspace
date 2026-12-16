@@ -16,7 +16,7 @@
 - **Phase 6 — Measurement, Billing & Ledger:** `POST /v1/events/batch`, IVT detection, CPC/CPM/Fixed qualification, sandbox wallets, immutable double-entry ledger, effective-dated revenue share, reconciliation.
 - **Phase 7 — Admin, Security & Analytics:** Super Admin overview, moderation console, fraud cases, finance console, support tickets, notifications, kill switches, analytics.
 - **Phase 8 & Readiness Correction:** Concurrency stress tests, PGlite backup/restore test, CI workflow, staged Playwright & k6 scripts, dependency audit reconciliation.
-- **Local E2E, Portal Redesign, UI/UX Upgrade, Public Homepage Redesign & SDK v1.1.0 Architecture Upgrade:** Persistent `.pglite/aarise_local`, dev seed, video creative support, role-separated `AppShell`, `publisherOwnershipType` (`first_party` / `third_party`), `/publisher/advertisements` eligible-ads preview, realistic `/demo/advertisements`, unified design system components, production-quality public homepage (`/`) with live `TEST MODE` `@aarise/sdk-web` ad showcase, standardized `@aarise/sdk-web` `v1.1.0` lifecycle/errors/batching/refresh, draggable `FloatingAdWrapper`, and starvation-free fair campaign rotation (`RulesBasedAdSelector`).
+- **Stage 6 — Click-Through Conversion Tracking:** Implemented `0008_conversion_tracking.sql` (prepared in `packages/database/drizzle/pending/`, **unapplied**), opaque 256-bit `click_references`, unified server-side consent & `consent_revocations` enforcement, Browser Pixel (`POST /api/v1/conversions/pixel` + `AariseConversionPixel`), Server CAPI (`POST /api/v1/conversions/capi` + `conversion_api_keys` rotation/revocation), race-safe `eventId` deduplication & Browser/CAPI reconciliation, and `/advertiser/conversions` + `/admin/conversions` portals (zero ledger impact; view-through deferred).
 
 ---
 
@@ -26,8 +26,8 @@
 |---|---|
 | **1. Implemented & Verified (Local + Vitest + Build)** | Auth/MFA/RBAC, Multi-tenancy, Advertiser & Publisher onboarding, Video/Image creative upload & moderation, 12-step delivery & fair 10+ campaign rotation, `@aarise/sdk-web` (`v1.1.0` lifecycle, errors, batching, refresh), `@aarise/iwin-adapter`, draggable `FloatingAdWrapper`, Measurement & Double-Entry Ledger, Concurrency safety, Role-separated portals, `/publisher/advertisements` preview, `/demo/advertisements` |
 | **2. Implemented, Not Independently Verified Locally** | Real PostgreSQL 16+ migration & `pg_dump`/`pg_restore` (tested via PGlite only); Playwright E2E suite (`e2e/critical-flows.spec.ts`); `k6` 100/1,000/10,000 VU load test (`scripts/load-test-k6.js`); Redis distributed rate limiting/pacing |
-| **3. Partially Implemented (Sandbox Adapters)** | Malware scanning (`SandboxMalwareScanner` -> needs ClamAV); Object storage (`LocalPrivateStorageAdapter` -> needs S3/R2); Email notifications (adapter -> needs SMTP/SES); Payment/Payout gateways (sandbox-only) |
-| **4. Not Implemented / 5. Deferred** | Real-time bidding (RTB) exchange, live Razorpay/bank payouts, non-IN/INR markets, automated production deployment |
+| **3. Partially Implemented (Sandbox Adapters)** | Malware scanning (`SandboxMalwareScanner` -> needs ClamAV); Object storage (`LocalPrivateStorageAdapter` -> needs S3/R2); Email notifications (adapter -> needs SMTP/SES); Payment/Payout gateways (sandbox-only); `logoAssetId` & `productMetadata` DB persistence on `creative_versions` (works in contracts/preview/SDK; column persistence awaits Migration `0007` approval) |
+| **4. Not Implemented / 5. Deferred** | Third-party Publisher Portal & self-service publisher onboarding, Real-time bidding (RTB) exchange, live Razorpay/bank payouts, non-IN/INR markets, automated production deployment |
 
 ---
 

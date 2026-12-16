@@ -35,7 +35,6 @@ export default function OrganizationsPage() {
   const [entityType, setEntityType] = React.useState<"business" | "individual">("business");
   const [countryCode, setCountryCode] = React.useState("IN");
   const [isAdvertiser, setIsAdvertiser] = React.useState(true);
-  const [isPublisher, setIsPublisher] = React.useState(false);
 
   // Accept invite
   const [inviteToken, setInviteToken] = React.useState("");
@@ -66,7 +65,6 @@ export default function OrganizationsPage() {
     setError(null);
     const capabilities: ("advertiser" | "publisher")[] = [];
     if (isAdvertiser) capabilities.push("advertiser");
-    if (isPublisher) capabilities.push("publisher");
 
     const res = await fetch("/api/v1/organizations", {
       method: "POST",
@@ -114,8 +112,8 @@ export default function OrganizationsPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Organizations</h1>
           <p className="text-sm text-slate-600">
-            Manage your advertiser and publisher organizations. Each organization maintains
-            isolated workspaces, permissions, and financial ledgers.
+            Manage your advertiser organizations. Each organization maintains isolated workspaces,
+            permissions, and financial ledgers.
           </p>
         </div>
 
@@ -219,7 +217,7 @@ export default function OrganizationsPage() {
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label>Capabilities</Label>
+                  <Label>Organization Type</Label>
                   <div className="flex gap-4 text-sm">
                     <label className="flex items-center gap-2">
                       <input
@@ -229,15 +227,10 @@ export default function OrganizationsPage() {
                       />
                       Advertiser
                     </label>
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={isPublisher}
-                        onChange={(e) => setIsPublisher(e.target.checked)}
-                      />
-                      Publisher
-                    </label>
                   </div>
+                  <p className="text-xs text-slate-500">
+                    IWin first-party inventory is provisioned internally by Super Admin.
+                  </p>
                 </div>
                 <Button type="submit">Create Organization</Button>
               </form>

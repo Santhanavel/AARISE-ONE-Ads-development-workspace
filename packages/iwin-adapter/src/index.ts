@@ -72,6 +72,7 @@ export interface IwinMountOptions {
   adUnitId: string;
   container: HTMLElement | string;
   deviceClass?: "desktop" | "mobile" | "tablet";
+  contextTopics?: string[];
   extraMetadata?: Record<string, unknown>;
   onBlocked?: (reason: string) => void;
   onNoFill?: (reasonCategory?: string) => void;
@@ -114,6 +115,7 @@ export class IwinAdsAdapter {
       container: options.container,
       supportedFormats: ["native", "text", "sponsored_listing"],
       contextCategory: "education",
+      ...(options.contextTopics ? { contextTopics: options.contextTopics } : {}),
       placementContext: options.zone,
       deviceClass: options.deviceClass ?? "desktop",
       onNoFill: options.onNoFill,

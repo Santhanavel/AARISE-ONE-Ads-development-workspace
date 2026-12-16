@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import {
   PROHIBITED_PLACEMENT_CONTEXTS,
   type CreativeFormat,
@@ -25,7 +25,12 @@ import {
   publisherProperties,
   type Database,
 } from "@aarise/database";
-import { RulesBasedAdSelector, type AdSelector, type EligibleCandidate } from "./selector";
+import {
+  RulesBasedAdSelector,
+  type AdSelector,
+  type EligibleCandidate,
+  type HybridRankingWeights,
+} from "./selector";
 import { signDeliveryToken, type SigningKeyRing } from "./tokens";
 
 export type EligibilityReasonCode =
@@ -45,6 +50,7 @@ export interface DeliveryEngineOptions {
   keyRing: SigningKeyRing;
   frequencySalt: string;
   selector?: AdSelector;
+  rankingWeights?: HybridRankingWeights;
   defaultDailyDeliveryCap?: number;
   defaultFrequencyCapDaily?: number;
   tokenTtlSeconds?: number;
@@ -262,6 +268,7 @@ export async function decideAd(
     .select({
       campaign: campaigns,
       advProfileStatus: advertiserProfiles.verificationStatus,
+      advDisplayName: advertiserProfiles.displayName,
       advOrgStatus: organizations.status,
     })
     .from(campaigns)
@@ -284,6 +291,11 @@ export async function decideAd(
         .update(req.frequencyKey)
         .digest("hex")
     : null;
+
+  const reqCategoryLower = req.contextCategory.trim().toLowerCase();
+  const reqTopicsLower = new Set(
+    (req.contextTopics ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean),
+  );
 
   const candidates: EligibleCandidate[] = [];
 
@@ -309,11 +321,18 @@ export async function decideAd(
     // Step 11: Schedule check
     if (now < c.startAt || now > c.endAt) continue;
 
-    // Step 12: Publisher advertiser block & targeting match
+    // Step 12: Publisher advertiser block, targeting match & contextual exclusions
     if (blockedAdvertisers.has(c.organizationId)) continue;
     if (!c.targeting.countries.includes(req.countryCode)) continue;
     if (!c.targeting.languages.includes(req.language)) continue;
     if (!c.targeting.devices.includes(req.deviceClass)) continue;
+
+    const excluded = (c.targeting.excludedTopics ?? []).map((t) => t.trim().toLowerCase());
+    if (
+      excluded.some((t) => t === reqCategoryLower || reqTopicsLower.has(t))
+    ) {
+      continue;
+    }
 
     // Step 11: Frequency cap check (when privacy-safe key provided)
     if (frequencyKeyHash) {
@@ -355,6 +374,7 @@ export async function decideAd(
     candidates.push({
       campaignId: c.id,
       advertiserOrgId: c.organizationId,
+      advertiserDisplayName: row.advDisplayName,
       pricingModel: c.pricingModel as PricingModel,
       fixedPlacementRef: c.fixedPlacementRef,
       unitPriceMinor: c.unitPriceMinor,
@@ -368,32 +388,59 @@ export async function decideAd(
       ctaText: matchingCreative.version.ctaText,
       destinationUrl: matchingCreative.version.destinationUrl,
       assetId: matchingCreative.version.assetId,
+      contextualCategories: c.targeting.contextualCategories ?? [],
+      contextualTopics: c.targeting.contextualTopics ?? [],
+      excludedTopics: c.targeting.excludedTopics ?? [],
     });
   }
 
-  // Load persisted daily pacing counts for fair, starvation-free server-side rotation
-  const pacingRows =
+  const startOfUtcDay = new Date(`${bucketDate}T00:00:00.000Z`);
+
+  // Load persisted daily pacing counts (campaign-level) and cohort counts (CPC vs CPM)
+  const [pacingRows, cohortRows] =
     candidates.length > 0
-      ? await db
-          .select({
-            campaignId: deliveryPacingCounters.campaignId,
-            deliveriesCount: deliveryPacingCounters.deliveriesCount,
-          })
-          .from(deliveryPacingCounters)
-          .where(
-            and(
-              eq(deliveryPacingCounters.bucketDate, bucketDate),
-              inArray(
-                deliveryPacingCounters.campaignId,
-                candidates.map((c) => c.campaignId),
+      ? await Promise.all([
+          db
+            .select({
+              campaignId: deliveryPacingCounters.campaignId,
+              deliveriesCount: deliveryPacingCounters.deliveriesCount,
+            })
+            .from(deliveryPacingCounters)
+            .where(
+              and(
+                eq(deliveryPacingCounters.bucketDate, bucketDate),
+                inArray(
+                  deliveryPacingCounters.campaignId,
+                  candidates.map((c) => c.campaignId),
+                ),
               ),
             ),
-          )
-      : [];
+          db
+            .select({
+              pricingModel: campaigns.pricingModel,
+              deliveriesCount: sql<number>`count(*)::int`,
+            })
+            .from(adDecisions)
+            .innerJoin(campaigns, eq(adDecisions.campaignId, campaigns.id))
+            .where(
+              and(
+                eq(adDecisions.adUnitId, unit.id),
+                inArray(adDecisions.decision, ["filled", "house_ad"]),
+                gte(adDecisions.createdAt, startOfUtcDay),
+              ),
+            )
+            .groupBy(campaigns.pricingModel),
+        ])
+      : [[], []];
 
   const deliveriesTodayByCampaign = new Map<string, number>();
   for (const pr of pacingRows) {
     deliveriesTodayByCampaign.set(pr.campaignId, pr.deliveriesCount);
+  }
+
+  const cohortDeliveriesToday: Partial<Record<PricingModel, number>> = {};
+  for (const cr of cohortRows) {
+    cohortDeliveriesToday[cr.pricingModel as PricingModel] = Number(cr.deliveriesCount ?? 0);
   }
 
   const uncappedCandidates = candidates
@@ -406,6 +453,10 @@ export async function decideAd(
   const selectionContext = {
     adUnitId: unit.id,
     placementType: unit.placementType,
+    contextCategory: req.contextCategory,
+    contextTopics: req.contextTopics,
+    cohortDeliveriesToday,
+    ...(options.rankingWeights ? { weights: options.rankingWeights } : {}),
     tieBreakerSeed: req.requestNonce,
   };
 
@@ -527,6 +578,9 @@ export async function decideAd(
           destinationUrl: selected.destinationUrl,
           assetId: selected.assetId,
           ...(selected.assetId ? { assetUrl: `/api/v1/public/assets/${selected.assetId}` } : {}),
+          ...(selected.advertiserDisplayName
+            ? { advertiserDisplayName: selected.advertiserDisplayName }
+            : {}),
           isTest: req.testMode,
           isHouseAd: false,
         },

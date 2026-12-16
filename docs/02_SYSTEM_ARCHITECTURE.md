@@ -65,11 +65,18 @@ flowchart LR
 9. Approved creative matching `allowedFormats` (`image_banner`, `video`, `native`, `text`, `sponsored_listing`)
 10. Funding eligibility (`funded`, or `sandbox_funded` in `testMode`)
 11. Schedule window (`startAt..endAt`), daily pacing counter, and HMAC-hashed `frequencyKey` cap
-12. Publisher advertiser/category restrictions & fair `RulesBasedAdSelector` (prioritizes `fixed_placement` commitments for the target `adUnitId`, then rotates non-fixed eligible campaigns by least `deliveriesToday / weight` backed by PostgreSQL `delivery_pacing_counters` with deterministic `requestNonce` tie-breaking and approved house-ad fallback or `no_fill`)
+12. Publisher advertiser/category restrictions, `excludedTopics` override, & Stage B hybrid `RulesBasedAdSelector`:
+    - **Cohorts:** `fixed_placement` (matching `adUnitId`) prioritized first; `cpc` and `cpm` kept in separate pricing cohorts ordered by persisted daily cohort delivery counts (`ad_decisions` UTC `bucketDate`) so incompatible raw bids are never compared.
+    - **Hybrid Score (configurable, default `50%` contextual + `30%` min-max cohort bid + `20%` persisted fair rotation `1 / (1 + deliveriesToday)`):** Untargeted campaigns remain eligible as fallback (`0.25` baseline). Filled delivery decisions increment `delivery_pacing_counters` atomically inside `db.transaction`; financial billing remains strictly tied to qualified clicks/impressions.
 
 ### 3.2 First-Party vs. Third-Party Publisher Architecture
 - **Common Publisher Platform:** Both third-party publishers and **IWin** (`publisherOwnershipType = "first_party"`) use `organizations`, `publisher_profiles`, `publisher_properties`, `ad_units`, `/publisher/*`, `/publisher/sdk-wizard`, `POST /v1/delivery/requests`, and `POST /v1/events/batch`.
 - **IWin Integration:** Uses two separate properties (`student_portal` with `student_dashboard`, `student_resources`; `institute_portal` with `institute_dashboard`, `institute_resources`) and wraps `@aarise/sdk-web` with `@aarise/iwin-adapter` solely for policy allowlists, prohibited-zone guards, academic-field rejection, and runtime `disabledAdUnitIds`.
+
+### 3.4 Stage 6 Click-Through Conversion Tracking Architecture
+- **Click Reference (`click_references`):** Server-side 256-bit random opaque token (`ref_<base64url>`), SHA-256 hashed in DB (`ref_hash`), bound to `delivery_id`, `campaign_id`, `creative_id`, `ad_unit_id`, and `advertiser_org_id`, with configurable expiry (`1–30` days) and revocation. Zero internal IDs exposed.
+- **Ingestion & Consent:** `POST /api/v1/conversions/pixel` (requires `consentState: "granted"` + verifiable HMAC `consentToken` + origin allowlist + rate limiting) and `POST /api/v1/conversions/capi` (Bearer SHA-256 `conversion_api_keys` + `X-Aarise-Timestamp` replay check + platform-reviewed `allowed_capi_bases` / `opt_in` token). Both enforce `consent_revocations` (`403 CONSENT_REQUIRED`) before persistence.
+- **Deduplication & Reconciliation:** DB-enforced `UNIQUE (advertiser_org_id, pixel_id, event_id)` prevents double-counting; delayed CAPI events enrich earlier Pixel events (`verified_by_capi = true`) with immutable `conversion_reconciliation_logs`. Analytics only — zero financial ledger impact. View-through attribution is deferred.
 
 ### 3.3 `@aarise/sdk-web` Public API, Slot Lifecycle & Publisher Integration
 - **Boundary of Responsibilities:**

@@ -29,6 +29,7 @@ const ALLOWED_FORMATS = new Set<string>([
   "image_banner",
   "video",
   "native",
+  "product_card",
   "text",
   "sponsored_listing",
 ]);
@@ -53,8 +54,11 @@ export interface AariseSdkConfig {
 export interface MountSlotOptions {
   adUnitId: string;
   container: HTMLElement | string;
-  supportedFormats?: Array<"image_banner" | "video" | "native" | "text" | "sponsored_listing">;
+  supportedFormats?: Array<
+    "image_banner" | "video" | "native" | "product_card" | "text" | "sponsored_listing"
+  >;
   contextCategory?: string;
+  contextTopics?: string[];
   placementContext?: string;
   deviceClass?: "desktop" | "mobile" | "tablet";
   frequencyKey?: string;
@@ -358,6 +362,7 @@ export class AariseAdsClient {
         sdkVersion: SDK_VERSION,
         supportedFormats: requestedFormats,
         contextCategory: options.contextCategory ?? "general",
+        ...(options.contextTopics ? { contextTopics: options.contextTopics } : {}),
         language: this.config.language ?? "en",
         countryCode: this.config.countryCode ?? "IN",
         deviceClass: options.deviceClass ?? "desktop",

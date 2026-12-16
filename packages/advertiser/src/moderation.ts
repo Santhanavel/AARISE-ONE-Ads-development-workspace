@@ -1,6 +1,11 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { PERMISSIONS, type ModerationDecisionRequest } from "@aarise/contracts";
 import {
+  verifyLandingPage,
+  type DnsResolver,
+  type LandingPageVerificationResult,
+} from "@aarise/domain";
+import {
   advertiserProfiles,
   auditLogs,
   campaigns,
@@ -86,10 +91,136 @@ export async function listModerationQueue(
       : Promise.resolve([]),
   ]);
 
+  const creativeIds = pendingCreatives.map((c) => c.id);
+  const advOrgIds = Array.from(new Set(pendingCreatives.map((c) => c.organizationId)));
+
+  const [versions, advProfilesForCreatives, lpAuditRows] = await Promise.all([
+    creativeIds.length > 0
+      ? db.select().from(creativeVersions).where(inArray(creativeVersions.creativeId, creativeIds))
+      : Promise.resolve([]),
+    advOrgIds.length > 0
+      ? db
+          .select({
+            organizationId: advertiserProfiles.organizationId,
+            displayName: advertiserProfiles.displayName,
+          })
+          .from(advertiserProfiles)
+          .where(inArray(advertiserProfiles.organizationId, advOrgIds))
+      : Promise.resolve([]),
+    creativeIds.length > 0
+      ? db
+          .select()
+          .from(auditLogs)
+          .where(
+            and(
+              eq(auditLogs.action, "admin.creative.landing_page_checked"),
+              inArray(auditLogs.targetId, creativeIds),
+            ),
+          )
+          .orderBy(desc(auditLogs.createdAt))
+      : Promise.resolve([]),
+  ]);
+
+  const enrichedCreatives = pendingCreatives.map((cr) => {
+    const latestVersion =
+      versions.find(
+        (v) => v.creativeId === cr.id && v.versionNumber === cr.currentVersion,
+      ) ?? null;
+    const advProfile = advProfilesForCreatives.find((p) => p.organizationId === cr.organizationId);
+    const landingPageChecks = lpAuditRows
+      .filter((l) => l.targetId === cr.id)
+      .map((l) => {
+        const meta = l.metadata as Record<string, unknown>;
+        const isCurrentTuple =
+          meta.creativeVersion === cr.currentVersion &&
+          meta.submittedUrl === latestVersion?.destinationUrl;
+        return {
+          id: l.id,
+          ...meta,
+          isStale: !isCurrentTuple,
+        };
+      });
+    const latestLandingPageCheck =
+      landingPageChecks.find((c) => !c.isStale) ?? null;
+
+    return {
+      ...cr,
+      advertiserDisplayName: advProfile?.displayName ?? null,
+      latestVersion,
+      latestLandingPageCheck,
+      landingPageChecks,
+    };
+  });
+
   return {
     advertiserProfiles: pendingAdvertisers,
     campaigns: pendingCampaigns,
-    creatives: pendingCreatives,
+    creatives: enrichedCreatives,
+  };
+}
+
+export async function runCreativeLandingPageCheck(
+  db: Database,
+  creativeId: string,
+  reviewerUserId: string,
+  staffRoles: readonly string[],
+  mfaVerified: boolean,
+  ctx: RequestContext,
+  deps?: { dnsResolver?: DnsResolver; fetchImpl?: typeof fetch },
+): Promise<{
+  creativeId: string;
+  creativeVersion: number;
+  result: LandingPageVerificationResult;
+}> {
+  requireStaffPermission(staffRoles, PERMISSIONS.ADMIN_REVIEW_CAMPAIGN, mfaVerified);
+
+  const [creative] = await db
+    .select()
+    .from(creatives)
+    .where(eq(creatives.id, creativeId))
+    .limit(1);
+
+  if (!creative) throw new AuthError("NOT_FOUND", "Creative not found", 404);
+
+  const [version] = await db
+    .select()
+    .from(creativeVersions)
+    .where(
+      and(
+        eq(creativeVersions.creativeId, creative.id),
+        eq(creativeVersions.versionNumber, creative.currentVersion),
+      ),
+    )
+    .limit(1);
+
+  if (!version) throw new AuthError("NOT_FOUND", "Creative version not found", 404);
+
+  const result = await verifyLandingPage({
+    url: version.destinationUrl,
+    creativeHeadline: version.headline,
+    creativeBody: version.body,
+    dnsResolver: deps?.dnsResolver,
+    fetchImpl: deps?.fetchImpl,
+  });
+
+  await db.insert(auditLogs).values({
+    actorUserId: reviewerUserId,
+    organizationId: creative.organizationId,
+    action: "admin.creative.landing_page_checked",
+    targetType: "creative",
+    targetId: creative.id,
+    requestId: ctx.requestId,
+    metadata: {
+      creativeId: creative.id,
+      creativeVersion: creative.currentVersion,
+      ...result,
+    },
+  });
+
+  return {
+    creativeId: creative.id,
+    creativeVersion: creative.currentVersion,
+    result,
   };
 }
 

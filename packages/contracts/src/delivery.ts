@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CountryCodeSchema, UuidSchema } from "./common";
-import { CreativeFormatSchema } from "./advertiser";
+import { CreativeFormatSchema, ProductCardMetadataSchema } from "./advertiser";
 import { StandardAdCategorySchema } from "./publisher";
 
 export const PlacementContextSchema = z.enum([
@@ -30,6 +30,7 @@ export const DeliveryRequestSchema = z
     sdkVersion: z.string().trim().regex(/^\d+\.\d+\.\d+$/, "Must be semver (e.g., 1.0.0)"),
     supportedFormats: z.array(CreativeFormatSchema).min(1),
     contextCategory: StandardAdCategorySchema.default("general"),
+    contextTopics: z.array(z.string().trim().min(2).max(64)).max(20).optional(),
     language: z.string().trim().min(2).max(10).default("en"),
     countryCode: CountryCodeSchema.default("IN"),
     deviceClass: z.enum(["desktop", "mobile", "tablet"]).default("desktop"),
@@ -68,6 +69,9 @@ export const DeliveredAdPayloadSchema = z.object({
   destinationUrl: z.string().url(),
   assetId: UuidSchema.nullable(),
   assetUrl: z.string().optional(),
+  advertiserDisplayName: z.string().optional(),
+  logoAssetUrl: z.string().optional(),
+  productMetadata: ProductCardMetadataSchema.optional(),
   isTest: z.boolean(),
   isHouseAd: z.boolean(),
 });

@@ -397,7 +397,7 @@ describe("Phase 7 Fair Campaign Selection (No Starvation Across 10+ Campaigns)",
         { keyRing: KEY_RING, frequencySalt: "fair-salt" },
       );
       expect(res.decision).toBe("filled");
-      if (res.decision === "filled") {
+      if (res.decision === "filled" && res.ad) {
         servedCreatives.add(res.ad.creativeId);
       }
     }

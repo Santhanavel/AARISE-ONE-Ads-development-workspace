@@ -76,8 +76,9 @@ export function AppShell({ user, staffRoles = [], portalMode, children }: AppShe
       { section: "Overview", href: "/admin", label: "Dashboard", icon: LayoutDashboard },
       { section: "Organizations", href: "/admin/organizations", label: "All Organizations", icon: Building2 },
       { section: "Advertising", href: "/admin/advertisements", label: "Advertisements", icon: Megaphone },
-      { section: "Publisher Network", href: "/admin/publishers", label: "Publishers & Sites", icon: Globe },
+      { section: "IWin Inventory", href: "/admin/publishers", label: "IWin Inventory", icon: Globe },
       { section: "Operations", href: "/admin/activities", label: "Delivery & Events", icon: Activity },
+      { section: "Operations", href: "/admin/conversions", label: "Conversions & CAPI", icon: FlaskConical },
       { section: "Operations", href: "/admin/analytics", label: "Platform Analytics", icon: BarChart3 },
       { section: "Finance", href: "/admin/finance", label: "Finance & Ledger", icon: Wallet },
       { section: "Administration", href: "/admin/moderation", label: "Moderation Center", icon: CheckSquare },
@@ -90,6 +91,7 @@ export function AppShell({ user, staffRoles = [], portalMode, children }: AppShe
       { section: "Campaigns", href: "/advertiser/campaigns/new", label: "Create Campaign", icon: PlusCircle },
       { section: "Campaigns", href: "/advertiser/creatives", label: "Creatives", icon: Layers },
       { section: "Finance & Reports", href: "/advertiser/wallet", label: "Wallet & Transactions", icon: Wallet },
+      { section: "Finance & Reports", href: "/advertiser/conversions", label: "Conversions & Pixel", icon: FlaskConical },
       { section: "Finance & Reports", href: "/advertiser/analytics", label: "Analytics", icon: BarChart3 },
       { section: "Organization", href: "/advertiser/onboarding", label: "Organization Profile", icon: Building2 },
       { section: "Organization", href: "/organizations", label: "Switch Workspace", icon: LayoutDashboard },
@@ -113,7 +115,6 @@ export function AppShell({ user, staffRoles = [], portalMode, children }: AppShe
     navItems = [
       { href: "/organizations", label: "Organizations", icon: Building2 },
       { href: "/advertiser", label: "Advertiser Portal", icon: Megaphone },
-      { href: "/publisher", label: "Publisher Portal", icon: Globe },
       { href: "/settings/security", label: "Security & MFA", icon: ShieldCheck },
     ];
     if (staffRoles.length > 0) {

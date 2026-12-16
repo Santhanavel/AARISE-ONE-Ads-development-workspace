@@ -32,7 +32,7 @@ npm.cmd run dev
 |---|---|---|
 | **SDK Bundle Build** | `npm.cmd run build --workspace=@aarise/sdk-web` | **Passed** (`dist/aarise.js` & `apps/web/public/sdk/v1/aarise.js`, `15.1kb`) |
 | **Workspace TypeScript** | `npm.cmd run typecheck` | **Passed** (`0` errors across all 13 workspaces) |
-| **Vitest Suite** | `npm.cmd test -- --testTimeout=60000` | **Passed** (**17 test files passed, 45 tests passed** in `49.70s`) |
+| **Vitest Suite** | `npm.cmd test -- --testTimeout=60000` | **Passed** (**21 test files passed, 57 tests passed** in `52.22s`) |
 | **Next.js Production Build** | `npm.cmd run build --workspace=@aarise/web` | **Passed** (compiled in `9.1s`, `64/64` static pages generated) |
 
 ### Key Verified Test Suites

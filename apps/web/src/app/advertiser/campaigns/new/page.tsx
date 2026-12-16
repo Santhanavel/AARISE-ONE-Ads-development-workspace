@@ -28,6 +28,8 @@ function NewCampaignInner() {
   const [endAt, setEndAt] = React.useState(
     new Date(Date.now() + 86400_000 * 7).toISOString().slice(0, 16),
   );
+  const [contextualTopicsInput, setContextualTopicsInput] = React.useState("tnpsc, ssc, upsc");
+  const [excludedTopicsInput, setExcludedTopicsInput] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -68,7 +70,15 @@ function NewCampaignInner() {
           countries: ["IN"],
           languages: ["en"],
           devices: ["desktop", "mobile"],
-          contextualCategories: ["general"],
+          contextualCategories: ["general", "education"],
+          contextualTopics: contextualTopicsInput
+            .split(",")
+            .map((s) => s.trim().toLowerCase())
+            .filter((s) => s.length >= 2),
+          excludedTopics: excludedTopicsInput
+            .split(",")
+            .map((s) => s.trim().toLowerCase())
+            .filter((s) => s.length >= 2),
         },
       }),
     });
@@ -214,6 +224,27 @@ function NewCampaignInner() {
                     required
                     value={endAt}
                     onChange={(e) => setEndAt(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="contextualTopics">Contextual Topics (comma-separated)</Label>
+                  <Input
+                    id="contextualTopics"
+                    value={contextualTopicsInput}
+                    onChange={(e) => setContextualTopicsInput(e.target.value)}
+                    placeholder="tnpsc, ssc, upsc, study_material"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="excludedTopics">Excluded Topics (comma-separated)</Label>
+                  <Input
+                    id="excludedTopics"
+                    value={excludedTopicsInput}
+                    onChange={(e) => setExcludedTopicsInput(e.target.value)}
+                    placeholder="gambling, crypto"
                   />
                 </div>
               </div>

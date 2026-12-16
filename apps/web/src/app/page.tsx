@@ -99,12 +99,12 @@ export default function HomePage() {
               >
                 Start Advertising
               </Link>
-              <Link
-                href="/register"
+              <a
+                href="#iwin-inventory"
                 className="inline-flex items-center justify-center rounded-full border border-slate-200/90 bg-white px-6 py-3.5 text-sm font-semibold text-[#071329] shadow-sm transition-all hover:bg-slate-50"
               >
-                Become a Publisher
-              </Link>
+                Explore IWin Placements
+              </a>
             </div>
           </div>
 
@@ -298,7 +298,7 @@ export default function HomePage() {
             </div>
 
             <div
-              id="publishers"
+              id="iwin-inventory"
               className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm space-y-4"
             >
               <div className="flex items-center gap-3">
@@ -306,16 +306,16 @@ export default function HomePage() {
                   <Globe className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-lg text-[#071329]">For Publishers</h3>
-                  <p className="text-xs text-[#475569]">One portal for first-party &amp; third-party sites</p>
+                  <h3 className="font-bold text-lg text-[#071329]">On IWin First-Party Inventory</h3>
+                  <p className="text-xs text-[#475569]">Controlled placements for TNPSC, SSC &amp; UPSC learners</p>
                 </div>
               </div>
               <ul className="space-y-2 text-sm text-[#1E293B]">
                 {[
-                  "Register websites, Android apps, and iOS applications",
-                  "Verify domain ownership via DNS TXT, HTML meta, or file",
-                  "Preview eligible advertisements before going live",
-                  "Integrate in minutes with the @aarise/sdk-web wizard",
+                  "Serve on approved Student & Institute dashboards and resource pages",
+                  "Strict zero-ad protection on Mock Tests, OMR screens & AI Tutor answers",
+                  "Zero student marks, grades, or academic records used for targeting",
+                  "Super Admin moderation & landing-page review before delivery",
                 ].map((item) => (
                   <li key={item} className="flex items-start gap-2">
                     <CheckCircle2 className="h-4 w-4 text-[#1D4ED8] shrink-0 mt-0.5" />
@@ -422,10 +422,10 @@ export default function HomePage() {
                 Start Advertising
               </Link>
               <Link
-                href="/register"
+                href="/login"
                 className="inline-flex items-center justify-center rounded-full border border-white/80 bg-white/75 px-6 py-3 text-sm font-semibold text-[#071329] hover:bg-white"
               >
-                Become a Publisher
+                Sign in
               </Link>
             </div>
           </div>
@@ -456,7 +456,7 @@ export default function HomePage() {
               <Link href="/login" className="hover:text-[#1D4ED8]">Sign in</Link>
               <Link href="/register" className="hover:text-[#1D4ED8]">Get started</Link>
               <Link href="/advertiser" className="hover:text-[#1D4ED8]">Advertiser Portal</Link>
-              <Link href="/publisher" className="hover:text-[#1D4ED8]">Publisher Portal</Link>
+              <Link href="/demo/iwin" className="hover:text-[#1D4ED8]">IWin Integration Demo</Link>
             </div>
           </div>
           <div className="space-y-2">
