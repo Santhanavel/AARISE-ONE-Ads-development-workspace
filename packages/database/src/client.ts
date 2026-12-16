@@ -14,7 +14,7 @@ let cachedPgPool: Pool | null = null;
  * - When `connectionString` is provided, uses standard `node-postgres` (`pg` Pool).
  * - When omitted (local dev/test without Postgres), uses an in-process PGlite PostgreSQL instance.
  */
-export function createDatabase(connectionString?: string): Database {
+export function createDatabase(connectionString?: string, localDataDir?: string): Database {
   if (connectionString && connectionString.trim().length > 0) {
     if (!cachedPgPool) {
       cachedPgPool = new Pool({ connectionString });
@@ -23,7 +23,7 @@ export function createDatabase(connectionString?: string): Database {
   }
 
   if (!cachedPgliteDb) {
-    const client = new PGlite();
+    const client = localDataDir ? new PGlite(localDataDir) : new PGlite();
     // drizzle-orm/pglite shares the exact pg-core query builder & types as node-postgres
     cachedPgliteDb = drizzlePglite(client, { schema }) as unknown as Database;
   }

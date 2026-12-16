@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
@@ -26,7 +28,14 @@ export async function getDb(config: AppConfig = loadConfig()): Promise<Database>
   }
   if (!initPromise) {
     initPromise = (async () => {
-      const db = createDatabase();
+      const localDir =
+        config.APP_ENV === "development"
+          ? path.resolve(process.cwd(), "../../.pglite/aarise_local")
+          : undefined;
+      if (localDir) {
+        fs.mkdirSync(localDir, { recursive: true });
+      }
+      const db = createDatabase(undefined, localDir);
       // In local PGlite mode, ensure schema & sandbox seed exist
       const client = (db as unknown as { $client?: unknown }).$client;
       if (client && typeof (client as { exec?: unknown }).exec === "function") {
