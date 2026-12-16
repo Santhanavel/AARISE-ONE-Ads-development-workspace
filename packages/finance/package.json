@@ -1,0 +1,19 @@
+{
+  "name": "@aarise/finance",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@aarise/auth": "*",
+    "@aarise/contracts": "*",
+    "@aarise/database": "*",
+    "@aarise/delivery": "*",
+    "@aarise/domain": "*",
+    "drizzle-orm": "^0.38.3"
+  }
+}

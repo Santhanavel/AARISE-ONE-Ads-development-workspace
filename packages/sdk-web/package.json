@@ -1,0 +1,15 @@
+{
+  "name": "@aarise/sdk-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "esbuild src/browser.ts --bundle --minify --format=iife --global-name=AariseAdsSdk --outfile=dist/aarise.js && esbuild src/browser.ts --bundle --minify --format=iife --global-name=AariseAdsSdk --outfile=../../apps/web/public/sdk/v1/aarise.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.21.5"
+  }
+}

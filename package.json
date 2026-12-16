@@ -1,0 +1,25 @@
+{
+  "name": "aarise-one-ads",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AARISE ONE Ads — Independent Advertising Network",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=@aarise/web",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:generate": "npm run db:generate --workspace=@aarise/database"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "jsdom": "^31.3.0",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

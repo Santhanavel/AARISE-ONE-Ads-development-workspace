@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Build outputs
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+
+# Environment & local secrets
+.env
+.env.local
+.env.*.local
+*.pem
+
+# Test & coverage
+coverage/
+.vitest/
+test-results/
+playwright-report/
+
+# Local DB files
+*.db
+*.sqlite
+.pglite/
+.aarise-private-storage/
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

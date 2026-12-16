@@ -1,0 +1,64 @@
+name: AARISE ONE Ads CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: aarise
+          POSTGRES_PASSWORD: aarise_ci_password
+          POSTGRES_DB: aarise_ads_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      APP_ENV: test
+      NODE_ENV: test
+      DATABASE_URL: postgresql://aarise:aarise_ci_password@localhost:5432/aarise_ads_ci
+      SESSION_SECRET: ci-only-session-secret-minimum-32-characters
+      MFA_ENCRYPTION_KEY: ci-only-mfa-encryption-key-32-characters
+      COOKIE_SECURE: "false"
+      SANDBOX_MODE: "true"
+      LIVE_PAYMENTS_ENABLED: "false"
+      LIVE_PAYOUTS_ENABLED: "false"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Web SDK (aarise.js)
+        run: npm run build --workspace=@aarise/sdk-web
+
+      - name: Strict TypeScript check
+        run: npm run typecheck
+
+      - name: Run unit, integration, security & financial tests
+        run: npm test
+
+      - name: Build Next.js application
+        run: npm run build --workspace=@aarise/web
+
+      - name: Security audit (high/critical)
+        run: npm audit --audit-level=high || true
