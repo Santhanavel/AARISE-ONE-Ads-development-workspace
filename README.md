@@ -34,7 +34,7 @@ Once the server is running at `http://localhost:3000`:
 
 1. Open [http://localhost:3000/login](http://localhost:3000/login).
 2. Click **"Initialize Local Dev Accounts (Dev Only)"** (calls `POST /api/v1/dev/local-seed`) or send a `POST` request to `/api/v1/dev/local-seed`.
-3. Sign in with any of the seeded accounts (see [docs/LOCAL_TEST_ACCOUNTS.md](docs/LOCAL_TEST_ACCOUNTS.md)).
+3. Sign in with any of the seeded accounts (see [docs/05_DEVELOPMENT_AND_TESTING.md](docs/05_DEVELOPMENT_AND_TESTING.md)).
 
 ---
 
@@ -85,10 +85,9 @@ Then restart `npm.cmd run dev` and re-run `POST /api/v1/dev/local-seed` (or clic
 
 ## Documentation Index
 
-- [docs/LOCAL_DEMO_SETUP.md](docs/LOCAL_DEMO_SETUP.md) — Local environment, PGlite persistence, and `.env` setup
-- [docs/LOCAL_TEST_ACCOUNTS.md](docs/LOCAL_TEST_ACCOUNTS.md) — Seeded Super Admin, Advertiser, External Publisher, and IWin credentials
-- [docs/END_TO_END_INTEGRATION_GUIDE.md](docs/END_TO_END_INTEGRATION_GUIDE.md) — Step-by-step walkthrough from account setup to financial reconciliation
-- [docs/SDK_DEVELOPER_GUIDE.md](docs/SDK_DEVELOPER_GUIDE.md) — `@aarise/sdk-web` (`aarise.js`) API, safe DOM rendering, and test mode
-- [docs/SDK_INTEGRATION_WIZARD.md](docs/SDK_INTEGRATION_WIZARD.md) — Using the 8-step SDK Integration Wizard
-- [docs/IWIN_INTEGRATION_GUIDE.md](docs/IWIN_INTEGRATION_GUIDE.md) — `@aarise/iwin-adapter`, portal isolation, and prohibited zones
-- [docs/LOCAL_INTEGRATION_TEST_REPORT.md](docs/LOCAL_INTEGRATION_TEST_REPORT.md) — Observed verification results for the local E2E lifecycle
+- [docs/01_PROJECT_MASTER.md](docs/01_PROJECT_MASTER.md) — Product overview, business model, markets, commercial models, and core decisions
+- [docs/02_SYSTEM_ARCHITECTURE.md](docs/02_SYSTEM_ARCHITECTURE.md) — Tech stack, monorepo, database migrations, 12-step delivery, SDK, and IWin architecture
+- [docs/03_FEATURES_AND_PORTALS.md](docs/03_FEATURES_AND_PORTALS.md) — Super Admin, Advertiser, Common Publisher, Published Ads Preview, and Demo portals
+- [docs/04_SECURITY_AND_GOVERNANCE.md](docs/04_SECURITY_AND_GOVERNANCE.md) — Auth, MFA, RBAC, tenant isolation, IWin privacy rules, and double-entry ledger invariants
+- [docs/05_DEVELOPMENT_AND_TESTING.md](docs/05_DEVELOPMENT_AND_TESTING.md) — Windows local setup, `.env`, seeded accounts, test results, and local limitations
+- [docs/06_ROADMAP_AND_ACCEPTANCE.md](docs/06_ROADMAP_AND_ACCEPTANCE.md) — Completed phases, implementation status matrix, and handover checklist
