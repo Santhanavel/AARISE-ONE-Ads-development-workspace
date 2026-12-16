@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createAariseClient, renderAdSafely } from "@aarise/sdk-web";
+import {
+  AariseSdkError,
+  createAariseClient,
+  MIN_REFRESH_INTERVAL_MS,
+  renderAdSafely,
+  SDK_VERSION,
+  type AdSlotLifecycleState,
+} from "@aarise/sdk-web";
 
 describe("Phase 5 @aarise/sdk-web Safe Rendering, Tracking & Lifecycle", () => {
   let observerCallback: IntersectionObserverCallback | null = null;
@@ -35,7 +42,6 @@ describe("Phase 5 @aarise/sdk-web Safe Rendering, Tracking & Lifecycle", () => {
   it("renders creative safely via textContent (neutralizing XSS) and fails closed on unsafe URLs", () => {
     const container = document.createElement("div");
 
-    // Unsafe javascript: URL fails closed
     const bad = renderAdSafely(
       container,
       {
@@ -54,7 +60,6 @@ describe("Phase 5 @aarise/sdk-web Safe Rendering, Tracking & Lifecycle", () => {
     expect(bad).toBeNull();
     expect(container.children.length).toBe(0);
 
-    // XSS payload in headline is rendered as literal text, never executed
     const ok = renderAdSafely(
       container,
       {
@@ -121,57 +126,256 @@ describe("Phase 5 @aarise/sdk-web Safe Rendering, Tracking & Lifecycle", () => {
       fetchImpl: mockFetch,
     });
 
+    const states: AdSlotLifecycleState[] = [];
     const renderedSpy = vi.fn();
     const destroy = client.mountSlot({
       adUnitId: "55555555-5555-4555-8555-555555555555",
       container,
       onRendered: renderedSpy,
+      onStateChange: (s) => states.push(s),
     });
 
-    // Flush microtasks for fetch + render
     await vi.advanceTimersByTimeAsync(10);
     expect(renderedSpy).toHaveBeenCalledWith("11111111-1111-4111-8111-111111111111");
     expect(container.textContent).toContain("Sponsored (Test)");
 
-    // Trigger IntersectionObserver at 60% visibility
     observerCallback?.(
       [{ isIntersecting: true, intersectionRatio: 0.6 } as IntersectionObserverEntry],
       {} as IntersectionObserver,
     );
 
-    // Before 1000ms: no impression yet
     await vi.advanceTimersByTimeAsync(500);
-    const impressionsBefore = fetchCalls.filter(
-      (c) =>
-        c.url.endsWith("/events/batch") &&
-        (c.body as { events: Array<{ eventType: string }> }).events[0]?.eventType === "impression",
-    );
-    expect(impressionsBefore.length).toBe(0);
+    const getEventCount = (type: string) =>
+      fetchCalls
+        .filter((c) => c.url.endsWith("/events/batch"))
+        .flatMap((c) => (c.body as { events: Array<{ eventType: string }> }).events)
+        .filter((e) => e.eventType === type).length;
 
-    // After 1000ms: exactly 1 impression
+    expect(getEventCount("impression")).toBe(0);
+
     await vi.advanceTimersByTimeAsync(600);
-    const impressionsAfter = fetchCalls.filter(
-      (c) =>
-        c.url.endsWith("/events/batch") &&
-        (c.body as { events: Array<{ eventType: string }> }).events[0]?.eventType === "impression",
-    );
-    expect(impressionsAfter.length).toBe(1);
+    expect(getEventCount("impression")).toBe(1);
 
-    // Click twice -> only 1 click event emitted (deduplicated)
     const link = container.querySelector("a")!;
     link.click();
     link.click();
     await vi.advanceTimersByTimeAsync(10);
-    const clicks = fetchCalls.filter(
-      (c) =>
-        c.url.endsWith("/events/batch") &&
-        (c.body as { events: Array<{ eventType: string }> }).events[0]?.eventType === "click",
-    );
-    expect(clicks.length).toBe(1);
+    expect(getEventCount("click")).toBe(1);
 
-    // Cleanup on SPA navigation
     destroy();
     expect(disconnectSpy).toHaveBeenCalled();
     expect(container.children.length).toBe(0);
+    expect(states).toEqual([
+      "created",
+      "validating",
+      "requesting",
+      "filled",
+      "rendering",
+      "rendered",
+      "observing",
+      "impression_qualified",
+      "clicked",
+      "destroyed",
+    ]);
+  });
+
+  it("validates initialization config, exposes ready()/version/state, and rejects destroyed client", async () => {
+    expect(() =>
+      createAariseClient({
+        apiBaseUrl: "http://localhost:3000",
+        publisherId: "",
+        propertyId: "prop-1",
+      }),
+    ).toThrow(AariseSdkError);
+
+    expect(() =>
+      createAariseClient({
+        apiBaseUrl: "https://ads.example.com",
+        publisherId: "pub-1",
+        propertyId: "prop-1",
+        environment: "invalid" as "sandbox",
+      }),
+    ).toThrow(AariseSdkError);
+
+    const client = createAariseClient({
+      apiBaseUrl: "https://ads.example.com",
+      publisherId: "pub-1",
+      propertyId: "prop-1",
+      environment: "sandbox",
+    });
+
+    expect(client.getVersion()).toBe(SDK_VERSION);
+    expect(client.getState()).toBe("ready");
+    await expect(client.ready()).resolves.toBeUndefined();
+
+    client.destroy();
+    expect(client.getState()).toBe("destroyed");
+    await expect(client.ready()).rejects.toThrow(AariseSdkError);
+
+    const errSpy = vi.fn();
+    client.mountSlot({
+      adUnitId: "unit-1",
+      container: document.createElement("div"),
+      onError: errSpy,
+    });
+    expect(errSpy).toHaveBeenCalledWith(expect.objectContaining({ code: "DESTROYED_SLOT" }));
+  });
+
+  it("reports standardized error categories for invalid unit, unauthorized publisher, and network errors", async () => {
+    const client = createAariseClient({
+      apiBaseUrl: "https://ads.example.com",
+      publisherId: "pub-1",
+      propertyId: "prop-1",
+      fetchImpl: vi.fn(async () => new Response(JSON.stringify({}), { status: 403 })),
+    });
+
+    const errInvalidUnit = vi.fn();
+    client.mountSlot({
+      adUnitId: "",
+      container: document.createElement("div"),
+      onError: errInvalidUnit,
+    });
+    expect(errInvalidUnit).toHaveBeenCalledWith(
+      expect.objectContaining({ code: "INVALID_AD_UNIT" }),
+    );
+
+    const errUnauthorized = vi.fn();
+    client.mountSlot({
+      adUnitId: "unit-1",
+      container: document.createElement("div"),
+      onError: errUnauthorized,
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(errUnauthorized).toHaveBeenCalledWith(
+      expect.objectContaining({ code: "UNAUTHORIZED_PUBLISHER" }),
+    );
+  });
+
+  it("renders video with loop=false by default, optional loop/muted autoplay when configured, and cleans up on destroy", async () => {
+    const container = document.createElement("div");
+    const mockFetch: typeof fetch = vi.fn(async (input) => {
+      if (String(input).endsWith("/api/v1/delivery/requests")) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              decision: "filled",
+              deliveryId: "del-vid-1",
+              deliveryToken: "h.p.s",
+              ad: {
+                creativeId: "cr-vid-1",
+                format: "video",
+                label: "Advertisement",
+                headline: "Video Headline",
+                body: "Video Body",
+                ctaText: "Learn More",
+                destinationUrl: "https://example.com/video",
+                assetUrl: "https://cdn.example.com/promo.mp4",
+                isTest: true,
+                isHouseAd: false,
+              },
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ data: { results: [] } }), { status: 202 });
+    });
+
+    const client = createAariseClient({
+      apiBaseUrl: "https://ads.example.com",
+      publisherId: "pub-1",
+      propertyId: "prop-1",
+      testMode: true,
+      fetchImpl: mockFetch,
+    });
+
+    // Default: loop = false, autoplay = false
+    const destroyDefault = client.mountSlot({
+      adUnitId: "unit-vid",
+      container,
+      supportedFormats: ["video"],
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    const vidDefault = container.querySelector("video")!;
+    expect(vidDefault.muted).toBe(true);
+    expect(vidDefault.controls).toBe(true);
+    expect(vidDefault.loop).toBe(false);
+    expect(vidDefault.autoplay).toBe(false);
+    destroyDefault();
+    expect(container.children.length).toBe(0);
+
+    // Explicit publisher-configured loop + muted autoplay
+    const destroyConfigured = client.mountSlot({
+      adUnitId: "unit-vid",
+      container,
+      supportedFormats: ["video"],
+      videoLoop: true,
+      videoAutoplay: true,
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    const vidConfigured = container.querySelector("video")!;
+    expect(vidConfigured.muted).toBe(true);
+    expect(vidConfigured.loop).toBe(true);
+    expect(vidConfigured.autoplay).toBe(true);
+    destroyConfigured();
+  });
+
+  it("supports controlled refresh lifecycle respecting MIN_REFRESH_INTERVAL_MS and cleans up on destroy", async () => {
+    let callCount = 0;
+    const mockFetch: typeof fetch = vi.fn(async (input) => {
+      if (String(input).endsWith("/api/v1/delivery/requests")) {
+        callCount += 1;
+        return new Response(
+          JSON.stringify({
+            data: {
+              decision: "filled",
+              deliveryId: `del-ref-${callCount}`,
+              deliveryToken: `tok-${callCount}`,
+              ad: {
+                creativeId: "cr-1",
+                format: "native",
+                label: "Sponsored",
+                headline: `Ad ${callCount}`,
+                body: "Body",
+                ctaText: "Go",
+                destinationUrl: "https://example.com",
+                isTest: true,
+                isHouseAd: false,
+              },
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ data: { results: [] } }), { status: 202 });
+    });
+
+    const client = createAariseClient({
+      apiBaseUrl: "https://ads.example.com",
+      publisherId: "pub-1",
+      propertyId: "prop-1",
+      testMode: true,
+      fetchImpl: mockFetch,
+    });
+
+    const container = document.createElement("div");
+    const destroy = client.mountSlot({
+      adUnitId: "unit-1",
+      container,
+      refreshIntervalMs: 1000, // Should be clamped to MIN_REFRESH_INTERVAL_MS (30,000ms)
+    });
+
+    await vi.advanceTimersByTimeAsync(10);
+    expect(callCount).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(callCount).toBe(1); // Not yet refreshed before 30s floor
+
+    await vi.advanceTimersByTimeAsync(MIN_REFRESH_INTERVAL_MS);
+    expect(callCount).toBe(2);
+
+    destroy();
+    await vi.advanceTimersByTimeAsync(MIN_REFRESH_INTERVAL_MS * 2);
+    expect(callCount).toBe(2); // No requests after destroy
   });
 });

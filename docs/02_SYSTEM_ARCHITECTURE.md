@@ -65,8 +65,39 @@ flowchart LR
 9. Approved creative matching `allowedFormats` (`image_banner`, `video`, `native`, `text`, `sponsored_listing`)
 10. Funding eligibility (`funded`, or `sandbox_funded` in `testMode`)
 11. Schedule window (`startAt..endAt`), daily pacing counter, and HMAC-hashed `frequencyKey` cap
-12. Publisher advertiser/category restrictions & deterministic `RulesBasedAdSelector` (with approved house-ad fallback or `no_fill`)
+12. Publisher advertiser/category restrictions & fair `RulesBasedAdSelector` (prioritizes `fixed_placement` commitments for the target `adUnitId`, then rotates non-fixed eligible campaigns by least `deliveriesToday / weight` backed by PostgreSQL `delivery_pacing_counters` with deterministic `requestNonce` tie-breaking and approved house-ad fallback or `no_fill`)
 
 ### 3.2 First-Party vs. Third-Party Publisher Architecture
 - **Common Publisher Platform:** Both third-party publishers and **IWin** (`publisherOwnershipType = "first_party"`) use `organizations`, `publisher_profiles`, `publisher_properties`, `ad_units`, `/publisher/*`, `/publisher/sdk-wizard`, `POST /v1/delivery/requests`, and `POST /v1/events/batch`.
 - **IWin Integration:** Uses two separate properties (`student_portal` with `student_dashboard`, `student_resources`; `institute_portal` with `institute_dashboard`, `institute_resources`) and wraps `@aarise/sdk-web` with `@aarise/iwin-adapter` solely for policy allowlists, prohibited-zone guards, academic-field rejection, and runtime `disabledAdUnitIds`.
+
+### 3.3 `@aarise/sdk-web` Public API, Slot Lifecycle & Publisher Integration
+- **Boundary of Responsibilities:**
+  - **Publisher Website:** Controls container placement, width/height, inline/sticky/floating presentation (`FloatingAdWrapper` for optional dismissible/draggable floating ads), `adUnitId`, `supportedFormats`, and optional `videoAutoplay` (muted only) / `videoLoop` (off by default) / `refreshIntervalMs` (minimum `30,000 ms`).
+  - **`@aarise/sdk-web` (`v1.1.0`):** Controls `createAariseClient(config)` validation, `ready()`, `getVersion()`, `getState()`, `destroy()`, delivery requests, safe DOM rendering (`renderAdSafely` — no `innerHTML`/`eval`), `IntersectionObserver` (`>= 50%` for `>= 1,000 ms`), click deduplication, microtask event batching (`flushEvents()`), and standardized `AariseSdkError` categories (`INITIALIZATION_ERROR`, `INVALID_CONFIGURATION`, `INVALID_AD_UNIT`, `UNAUTHORIZED_PUBLISHER`, `DELIVERY_UNAVAILABLE`, `NO_FILL`, `UNSUPPORTED_FORMAT`, `CREATIVE_RENDERING_FAILURE`, `ASSET_LOADING_FAILURE`, `TRACKING_FAILURE`, `DESTROYED_SLOT`).
+  - **Backend (`@aarise/delivery`, `@aarise/finance`):** Authoritative for eligibility, campaign selection, signed `deliveryToken` issuance, IVT, billing qualification, and ledger postings.
+- **10-Stage Slot Lifecycle:** `created` -> `validating` -> `requesting` -> `filled` / `no_fill` -> `rendering` -> `rendered` -> `observing` -> `impression_qualified` -> `clicked` -> `destroyed` (plus `error`). Destroyed slots abort in-flight fetches, pause/release `<video>` elements, disconnect observers/listeners, and never emit post-destroy tracking events.
+- **Quick Integration (TypeScript / React / Plain JS):**
+  ```ts
+  import { createAariseClient } from "@aarise/sdk-web";
+
+  const aarise = createAariseClient({
+    apiBaseUrl: "https://ads.example.com",
+    publisherId: "PUBLISHER_ORG_UUID",
+    propertyId: "PROPERTY_UUID",
+    environment: "sandbox", // "sandbox" | "production"
+    testMode: true,
+  });
+  await aarise.ready();
+
+  const destroySlot = aarise.mountSlot({
+    adUnitId: "AD_UNIT_UUID",
+    container: "#ad-slot",
+    supportedFormats: ["image_banner", "video"],
+    videoLoop: false,
+    videoAutoplay: false,
+    refreshIntervalMs: 30000,
+    onStateChange: (state) => console.debug("Slot:", state),
+    onError: (err) => console.warn(err.code, err.message),
+  });
+  ```

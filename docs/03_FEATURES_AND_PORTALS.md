@@ -36,7 +36,12 @@ Shared identically by external third-party publishers and first-party **IWin**:
 - **SDK Integration Wizard (`/publisher/sdk-wizard`):** 8-step wizard generating real-ID code for Plain HTML/JS, React, Next.js, and Vue 3, with live delivery check and actionable empty-state links when properties or ad units are missing.
 - **Analytics (`/publisher/analytics`):** Dedicated delivery, impression, click, and sandbox earnings view.
 
-### 1.4 Advertising Demo Experience (`/demo/*`) — Dev / Testing Tools
+### 1.4 Public Homepage (`/`) — Implemented
+- **Header (`HomepageHeader`):** Brand `AARISE ONE Ads`, navigation (`Platform`, `Advertisers`, `Publishers`, `Ad Formats`, `How It Works`), `Sign in` (`/login`), `Get Started` (`/register`), responsive mobile menu, and compact sandbox mode banner.
+- **Hero & Marketing Sections:** `"One Advertising Network. More Ways to Grow."` hero with product workflow mockup, Advertiser & Publisher platform overview, interactive `HomepageFormatsSection` (`Image Banner`, `Responsive Banner`, `Video`, `Native`), 3-step How It Works flow, Trust & Capabilities grid, dual conversion CTAs, and footer.
+- **Homepage Advertisement Showcase (`HomepageAdSlot`):** Three real `TEST MODE` placements (Top Leaderboard Banner, Native/In-Content Placement, and Video Showcase) mounted via `@aarise/sdk-web` (`AariseAdsClient`) and `/api/v1/dev/demo-ad-config`, with graceful empty states when no eligible sandbox creatives exist.
+
+### 1.5 Advertising Demo Experience (`/demo/*`) — Dev / Testing Tools
 - **`/demo/advertisements`:** Realistic publisher website (**TechBlog Daily**) rendering Top Leaderboard, In-Content, Sidebar, and Video placements via `@aarise/sdk-web` in `TEST MODE`, with Desktop/Mobile toggle, Refresh Ads, and collapsible Event Inspector.
 - **`/demo/publisher` & `/demo/iwin`:** Dedicated external publisher SDK demo and IWin Student/Institute portal demo (including prohibited-zone and academic-data rejection testing).
 - **`/demo/destination`:** Safe local CTA landing page.

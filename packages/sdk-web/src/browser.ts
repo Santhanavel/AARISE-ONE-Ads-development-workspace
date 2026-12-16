@@ -1,6 +1,7 @@
 import { AariseAdsClient, type AariseSdkConfig, type MountSlotOptions } from "./client";
 
 export * from "./client";
+export * from "./errors";
 export * from "./renderer";
 export * from "./safe-url";
 
@@ -20,16 +21,17 @@ let singletonClient: AariseAdsClient | null = null;
 
 function processCommand(cmd: QueueCommand): void {
   if (cmd.action === "init" && cmd.config) {
-    if (!singletonClient) {
+    if (!singletonClient || singletonClient.getState() === "destroyed") {
       singletonClient = new AariseAdsClient(cmd.config);
     }
   } else if (cmd.action === "render" && cmd.slot) {
-    if (!singletonClient && cmd.config) {
+    if ((!singletonClient || singletonClient.getState() === "destroyed") && cmd.config) {
       singletonClient = new AariseAdsClient(cmd.config);
     }
     singletonClient?.mountSlot(cmd.slot);
   } else if (cmd.action === "destroyAll") {
-    singletonClient?.destroyAll();
+    singletonClient?.destroy();
+    singletonClient = null;
   }
 }
 

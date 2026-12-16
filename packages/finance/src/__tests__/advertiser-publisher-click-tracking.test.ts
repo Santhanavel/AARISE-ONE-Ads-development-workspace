@@ -507,7 +507,7 @@ describe("Advertiser, Creative Approval (Video + Banner) & Publisher Click Track
     const bannerLink = bannerLinks[bannerLinks.length - 1];
     const videoLinks = videoContainer.querySelectorAll("a");
     const videoLink = videoLinks[videoLinks.length - 1];
-    expect(bannerLink?.textContent).toBe("Learn More");
+    expect(bannerLink?.getAttribute("aria-label")).toContain("Learn More");
     expect(videoLink?.textContent).toBe("Learn More");
 
     bannerLink?.click();

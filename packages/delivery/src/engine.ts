@@ -371,13 +371,52 @@ export async function decideAd(
     });
   }
 
-  // Select candidate via auction-ready interface
-  const selected = selector.select(candidates, {
+  // Load persisted daily pacing counts for fair, starvation-free server-side rotation
+  const pacingRows =
+    candidates.length > 0
+      ? await db
+          .select({
+            campaignId: deliveryPacingCounters.campaignId,
+            deliveriesCount: deliveryPacingCounters.deliveriesCount,
+          })
+          .from(deliveryPacingCounters)
+          .where(
+            and(
+              eq(deliveryPacingCounters.bucketDate, bucketDate),
+              inArray(
+                deliveryPacingCounters.campaignId,
+                candidates.map((c) => c.campaignId),
+              ),
+            ),
+          )
+      : [];
+
+  const deliveriesTodayByCampaign = new Map<string, number>();
+  for (const pr of pacingRows) {
+    deliveriesTodayByCampaign.set(pr.campaignId, pr.deliveriesCount);
+  }
+
+  const uncappedCandidates = candidates
+    .map((c) => ({
+      ...c,
+      deliveriesToday: deliveriesTodayByCampaign.get(c.campaignId) ?? 0,
+    }))
+    .filter((c) => c.deliveriesToday < dailyCap);
+
+  const selectionContext = {
     adUnitId: unit.id,
     placementType: unit.placementType,
-  });
+    tieBreakerSeed: req.requestNonce,
+  };
 
-  if (selected) {
+  const rankedCandidates = selector.rankCandidates
+    ? selector.rankCandidates(uncappedCandidates, selectionContext)
+    : (() => {
+        const single = selector.select(uncappedCandidates, selectionContext);
+        return single ? [single] : [];
+      })();
+
+  for (const selected of rankedCandidates) {
     // Concurrency-safe atomic pacing & frequency reservation inside transaction
     const reserved = await db.transaction(async (tx) => {
       await tx

@@ -35,7 +35,8 @@ export async function GET() {
 
     const bannerUnit = units.find((u) => u.placementType === "banner");
     const videoUnit = units.find((u) => u.placementType === "video");
-    if (bannerUnit || videoUnit) {
+    const nativeUnit = units.find((u) => u.placementType === "native_card");
+    if (bannerUnit || videoUnit || nativeUnit) {
       return NextResponse.json({
         data: {
           publisherId: p.organizationId,
@@ -44,6 +45,7 @@ export async function GET() {
           propertyName: p.displayName,
           bannerAdUnitId: bannerUnit?.id ?? "",
           videoAdUnitId: videoUnit?.id ?? "",
+          nativeAdUnitId: nativeUnit?.id ?? "",
         },
       });
     }

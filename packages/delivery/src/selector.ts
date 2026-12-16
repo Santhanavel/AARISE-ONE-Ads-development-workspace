@@ -16,11 +16,17 @@ export interface EligibleCandidate {
   ctaText: string;
   destinationUrl: string;
   assetId: string | null;
+  /** Persisted daily delivery count from delivery_pacing_counters (default 0). */
+  deliveriesToday?: number;
+  /** Optional positive selection weight for future weighted rotation (default 1). */
+  weight?: number;
 }
 
 export interface SelectionContext {
   adUnitId: string;
   placementType: string;
+  /** Optional per-request seed (e.g. requestNonce) to spread concurrent ties fairly. */
+  tieBreakerSeed?: string;
 }
 
 /**
@@ -33,20 +39,35 @@ export interface AdSelector {
     candidates: readonly EligibleCandidate[],
     context: SelectionContext,
   ): EligibleCandidate | null;
+  rankCandidates?(
+    candidates: readonly EligibleCandidate[],
+    context: SelectionContext,
+  ): EligibleCandidate[];
+}
+
+function fnv1aHash(input: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
 }
 
 export class RulesBasedAdSelector implements AdSelector {
-  select(
+  rankCandidates(
     candidates: readonly EligibleCandidate[],
     context: SelectionContext,
-  ): EligibleCandidate | null {
-    if (candidates.length === 0) return null;
+  ): EligibleCandidate[] {
+    if (candidates.length === 0) return [];
 
-    // Deterministic rules-based ordering:
-    // 1. Fixed placement matching this adUnitId / placementType
-    // 2. Active direct campaigns ordered deterministically by campaignId
-    // Note: Never ranks by fabricated performance metrics or raw CPC vs CPM bid values.
-    const sorted = [...candidates].sort((a, b) => {
+    // Fair deterministic rules-based ordering:
+    // 1. Fixed-placement commitments matching this adUnitId always have priority.
+    // 2. Non-fixed (and tied fixed) campaigns are ordered by least normalized
+    //    daily deliveries (deliveriesToday / weight) using persisted DB counters,
+    //    preventing starvation across 10+ simultaneously eligible campaigns.
+    // 3. Ties are broken deterministically via tieBreakerSeed (when provided) or campaignId.
+    return [...candidates].sort((a, b) => {
       const aFixed =
         a.pricingModel === "fixed_placement" && a.fixedPlacementRef === context.adUnitId
           ? 1
@@ -56,9 +77,28 @@ export class RulesBasedAdSelector implements AdSelector {
           ? 1
           : 0;
       if (aFixed !== bFixed) return bFixed - aFixed;
+
+      const aLoad = (a.deliveriesToday ?? 0) / Math.max(1, a.weight ?? 1);
+      const bLoad = (b.deliveriesToday ?? 0) / Math.max(1, b.weight ?? 1);
+      if (Math.abs(aLoad - bLoad) > 1e-9) {
+        return aLoad - bLoad;
+      }
+
+      if (context.tieBreakerSeed) {
+        const aHash = fnv1aHash(`${context.tieBreakerSeed}:${a.campaignId}`);
+        const bHash = fnv1aHash(`${context.tieBreakerSeed}:${b.campaignId}`);
+        if (aHash !== bHash) return aHash - bHash;
+      }
+
       return a.campaignId.localeCompare(b.campaignId);
     });
+  }
 
-    return sorted[0] ?? null;
+  select(
+    candidates: readonly EligibleCandidate[],
+    context: SelectionContext,
+  ): EligibleCandidate | null {
+    const ranked = this.rankCandidates(candidates, context);
+    return ranked[0] ?? null;
   }
 }
