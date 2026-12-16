@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CountryCodeSchema, EntityTypeSchema, OrganizationCapabilitySchema } from "./common";
+import { CountryCodeSchema, EntityTypeSchema, OrganizationCapabilitySchema, PublisherOwnershipTypeSchema } from "./common";
 import { ORG_ROLES } from "./rbac";
 
 export const OrgRoleSchema = z.enum(ORG_ROLES);
@@ -13,6 +13,7 @@ export const CreateOrganizationSchema = z.object({
     .array(OrganizationCapabilitySchema)
     .min(1, "Select at least one capability (advertiser or publisher)")
     .max(2),
+  publisherOwnershipType: PublisherOwnershipTypeSchema.optional(),
 });
 export type CreateOrganizationRequest = z.infer<typeof CreateOrganizationSchema>;
 

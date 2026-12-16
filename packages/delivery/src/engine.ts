@@ -487,6 +487,7 @@ export async function decideAd(
           ctaText: selected.ctaText,
           destinationUrl: selected.destinationUrl,
           assetId: selected.assetId,
+          ...(selected.assetId ? { assetUrl: `/api/v1/public/assets/${selected.assetId}` } : {}),
           isTest: req.testMode,
           isHouseAd: false,
         },

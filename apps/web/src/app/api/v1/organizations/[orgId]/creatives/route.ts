@@ -33,7 +33,9 @@ export async function POST(
     const body = CreateCreativeSchema.parse(await req.json());
     const db = await getDb(config);
     const auth = await requireAuth(db);
-    const result = await createCreative(db, orgId, auth.user.id, body, ctx);
+    const result = await createCreative(db, orgId, auth.user.id, body, ctx, {
+      allowLocalDevDestination: config.APP_ENV === "development" && config.SANDBOX_MODE,
+    });
     return jsonSuccess(result, 201, ctx.requestId);
   } catch (err) {
     return jsonError(err, ctx.requestId);

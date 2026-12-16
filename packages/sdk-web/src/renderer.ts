@@ -2,12 +2,14 @@ import { isSafeHttpUrl } from "./safe-url";
 
 export interface RenderableAd {
   creativeId: string;
-  format: "image_banner" | "native" | "text" | "sponsored_listing";
+  format: "image_banner" | "video" | "native" | "text" | "sponsored_listing";
   label: "Sponsored" | "Advertisement";
   headline: string;
   body: string;
   ctaText: string;
   destinationUrl: string;
+  assetId?: string | null;
+  assetUrl?: string;
   isTest: boolean;
   isHouseAd: boolean;
 }
@@ -22,7 +24,7 @@ export function renderAdSafely(
   ad: RenderableAd,
   onAdClick: () => void,
 ): HTMLElement | null {
-  if (!isSafeHttpUrl(ad.destinationUrl)) {
+  if (!isSafeHttpUrl(ad.destinationUrl, { allowLocalhost: ad.isTest })) {
     return null;
   }
 
@@ -47,6 +49,33 @@ export function renderAdSafely(
     "font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;color:#64748b;";
   headerRow.appendChild(badge);
   wrapper.appendChild(headerRow);
+
+  if (ad.format === "image_banner" && ad.assetUrl) {
+    const imgLink = document.createElement("a");
+    imgLink.href = ad.destinationUrl;
+    imgLink.target = "_blank";
+    imgLink.rel = "noopener noreferrer sponsored";
+    imgLink.addEventListener("click", () => {
+      onAdClick();
+    });
+    const img = document.createElement("img");
+    img.src = ad.assetUrl;
+    img.alt = ad.headline;
+    img.style.cssText =
+      "display:block;width:100%;max-width:728px;height:auto;border-radius:6px;margin-bottom:8px;object-fit:cover;";
+    imgLink.appendChild(img);
+    wrapper.appendChild(imgLink);
+  } else if (ad.format === "video" && ad.assetUrl) {
+    const video = document.createElement("video");
+    video.src = ad.assetUrl;
+    video.controls = true;
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "metadata";
+    video.style.cssText =
+      "display:block;width:100%;max-height:360px;border-radius:6px;background:#0f172a;margin-bottom:8px;";
+    wrapper.appendChild(video);
+  }
 
   const titleEl = document.createElement("div");
   titleEl.textContent = ad.headline;

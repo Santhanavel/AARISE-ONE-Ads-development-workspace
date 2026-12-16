@@ -54,6 +54,9 @@ export async function PUT(
       auth.user.id,
       body,
       ctx,
+      {
+        allowLocalDevDomain: config.APP_ENV === "development" && config.SANDBOX_MODE,
+      },
     );
     return jsonSuccess(result, 200, ctx.requestId);
   } catch (err) {

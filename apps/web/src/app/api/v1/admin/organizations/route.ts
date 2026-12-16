@@ -1,5 +1,5 @@
 import { loadConfig } from "@aarise/config";
-import { listOrganizationsAdmin } from "@aarise/admin";
+import { listAdminOrganizations } from "@aarise/admin";
 import { buildRequestContext, getDb, jsonError, jsonSuccess, requireAuth } from "@/lib/server";
 
 export async function GET(req: Request) {
@@ -8,7 +8,7 @@ export async function GET(req: Request) {
   try {
     const db = await getDb(config);
     const auth = await requireAuth(db);
-    const organizations = await listOrganizationsAdmin(
+    const organizations = await listAdminOrganizations(
       db,
       auth.staffRoles,
       Boolean(auth.session.mfaVerifiedAt),

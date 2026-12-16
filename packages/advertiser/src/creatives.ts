@@ -15,8 +15,8 @@ import {
   type Database,
 } from "@aarise/database";
 import {
+  validateCreativeMediaUpload,
   validateDestinationUrl,
-  validateImageUpload,
   type MalwareScanner,
   type ObjectStorageAdapter,
 } from "@aarise/domain";
@@ -41,7 +41,7 @@ export async function uploadCreativeAsset(
 
   let validated;
   try {
-    validated = validateImageUpload(file.buffer, file.mimeType);
+    validated = validateCreativeMediaUpload(file.buffer, file.mimeType);
   } catch (err) {
     throw new AuthError(
       "INVALID_ASSET",
@@ -175,12 +175,13 @@ export async function createCreative(
   userId: string,
   input: CreateCreativeRequest,
   ctx: RequestContext,
+  options?: { allowLocalDevDestination?: boolean },
 ) {
   const membership = await getOrgMembership(db, organizationId, userId);
   requireOrgPermission(membership, PERMISSIONS.ADVERTISER_CREATIVE_MANAGE);
 
   try {
-    validateDestinationUrl(input.destinationUrl);
+    validateDestinationUrl(input.destinationUrl, options);
   } catch (err) {
     throw new AuthError(
       "UNSAFE_DESTINATION",
@@ -273,12 +274,13 @@ export async function createCreativeVersion(
   userId: string,
   input: CreateCreativeVersionRequest,
   ctx: RequestContext,
+  options?: { allowLocalDevDestination?: boolean },
 ) {
   const membership = await getOrgMembership(db, organizationId, userId);
   requireOrgPermission(membership, PERMISSIONS.ADVERTISER_CREATIVE_MANAGE);
 
   try {
-    validateDestinationUrl(input.destinationUrl);
+    validateDestinationUrl(input.destinationUrl, options);
   } catch (err) {
     throw new AuthError(
       "UNSAFE_DESTINATION",

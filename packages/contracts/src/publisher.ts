@@ -118,6 +118,7 @@ export type VerifyPropertyChallengeRequest = z.infer<typeof VerifyPropertyChalle
 
 export const PlacementTypeSchema = z.enum([
   "banner",
+  "video",
   "native_card",
   "text_block",
   "sponsored_listing",

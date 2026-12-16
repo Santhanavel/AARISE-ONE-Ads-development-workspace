@@ -67,6 +67,7 @@ export const DeliveredAdPayloadSchema = z.object({
   ctaText: z.string(),
   destinationUrl: z.string().url(),
   assetId: UuidSchema.nullable(),
+  assetUrl: z.string().optional(),
   isTest: z.boolean(),
   isHouseAd: z.boolean(),
 });

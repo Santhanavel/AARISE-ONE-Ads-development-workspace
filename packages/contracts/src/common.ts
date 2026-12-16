@@ -14,6 +14,9 @@ export type CountryCode = z.infer<typeof CountryCodeSchema>;
 export const OrganizationCapabilitySchema = z.enum(["advertiser", "publisher"]);
 export type OrganizationCapability = z.infer<typeof OrganizationCapabilitySchema>;
 
+export const PublisherOwnershipTypeSchema = z.enum(["first_party", "third_party"]);
+export type PublisherOwnershipType = z.infer<typeof PublisherOwnershipTypeSchema>;
+
 export const EntityTypeSchema = z.enum(["individual", "business"]);
 export type EntityType = z.infer<typeof EntityTypeSchema>;
 

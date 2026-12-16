@@ -10,7 +10,7 @@ import {
   uniqueIndex,
   index,
 } from "drizzle-orm/pg-core";
-import type { OrganizationCapability } from "@aarise/contracts";
+import type { OrganizationCapability, PublisherOwnershipType } from "@aarise/contracts";
 
 // =============================================================================
 // 1. Identity & Sessions
@@ -68,6 +68,10 @@ export const organizations = pgTable(
     countryCode: varchar("country_code", { length: 2 }).notNull(),
     status: varchar("status", { length: 32 }).notNull().default("active"), // active | restricted | suspended | closed
     capabilities: jsonb("capabilities").$type<OrganizationCapability[]>().notNull(),
+    publisherOwnershipType: varchar("publisher_ownership_type", { length: 32 })
+      .$type<PublisherOwnershipType>()
+      .notNull()
+      .default("third_party"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

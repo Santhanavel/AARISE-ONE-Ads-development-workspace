@@ -20,7 +20,7 @@ export default function HomePage() {
             <span className="font-bold text-slate-900 text-lg tracking-tight">
               AARISE ONE Ads
             </span>
-            <Badge variant="info">Phase 1 Foundation</Badge>
+            <Badge variant="info">Local Sandbox</Badge>
           </div>
           <div className="flex items-center gap-3">
             <Button variant="outline" asChild>
@@ -49,6 +49,12 @@ export default function HomePage() {
             </Button>
             <Button size="lg" variant="outline" asChild>
               <Link href="/login">Sign in to existing account</Link>
+            </Button>
+            <Button size="lg" variant="outline" asChild>
+              <Link href="/demo/publisher">External Publisher Demo</Link>
+            </Button>
+            <Button size="lg" variant="outline" asChild>
+              <Link href="/demo/iwin">IWin Portal Demo</Link>
             </Button>
           </div>
         </section>

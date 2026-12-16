@@ -1,10 +1,13 @@
 import crypto from "node:crypto";
 
 export const MAX_IMAGE_SIZE_BYTES = 2 * 1024 * 1024; // 2 MB
+export const MAX_VIDEO_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 export const MIN_IMAGE_DIM = 50;
 export const MAX_IMAGE_DIM = 2400;
 
 export type AllowedImageMime = "image/png" | "image/jpeg" | "image/webp";
+export type AllowedVideoMime = "video/mp4" | "video/webm";
+export type AllowedCreativeMime = AllowedImageMime | AllowedVideoMime;
 
 export interface ValidatedImageResult {
   mimeType: AllowedImageMime;
@@ -14,6 +17,17 @@ export interface ValidatedImageResult {
   fileSizeBytes: number;
   checksumSha256: string;
 }
+
+export interface ValidatedVideoResult {
+  mimeType: AllowedVideoMime;
+  extension: "mp4" | "webm";
+  width: number;
+  height: number;
+  fileSizeBytes: number;
+  checksumSha256: string;
+}
+
+export type ValidatedMediaResult = ValidatedImageResult | ValidatedVideoResult;
 
 function detectMimeFromMagicBytes(buf: Buffer): AllowedImageMime | null {
   if (buf.length < 12) return null;
@@ -158,6 +172,60 @@ export function validateImageUpload(
   };
 }
 
+function detectVideoMimeFromMagicBytes(buf: Buffer): AllowedVideoMime | null {
+  if (buf.length < 12) return null;
+  // MP4 / ISO Base Media File Format: bytes 4..8 === "ftyp"
+  if (buf.subarray(4, 8).toString("ascii") === "ftyp") {
+    return "video/mp4";
+  }
+  // WebM / EBML: 1A 45 DF A3
+  if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) {
+    return "video/webm";
+  }
+  return null;
+}
+
+export function validateVideoUpload(
+  buf: Buffer,
+  declaredMimeType?: string,
+): ValidatedVideoResult {
+  if (buf.length === 0) {
+    throw new Error("Uploaded file is empty");
+  }
+  if (buf.length > MAX_VIDEO_SIZE_BYTES) {
+    throw new Error(`Video exceeds maximum allowed size of ${MAX_VIDEO_SIZE_BYTES} bytes`);
+  }
+  const detected = detectVideoMimeFromMagicBytes(buf);
+  if (!detected) {
+    throw new Error("Unsupported or invalid video signature (allowed: MP4, WEBM)");
+  }
+  if (declaredMimeType && declaredMimeType.toLowerCase() !== detected) {
+    throw new Error(
+      `Declared MIME type (${declaredMimeType}) does not match file signature (${detected})`,
+    );
+  }
+  const extension = detected === "video/mp4" ? "mp4" : "webm";
+  const checksumSha256 = crypto.createHash("sha256").update(buf).digest("hex");
+  return {
+    mimeType: detected,
+    extension,
+    width: 1280,
+    height: 720,
+    fileSizeBytes: buf.length,
+    checksumSha256,
+  };
+}
+
+export function validateCreativeMediaUpload(
+  buf: Buffer,
+  declaredMimeType?: string,
+): ValidatedMediaResult {
+  if (detectVideoMimeFromMagicBytes(buf)) {
+    return validateVideoUpload(buf, declaredMimeType);
+  }
+  return validateImageUpload(buf, declaredMimeType);
+}
+
 const PRIVATE_HOST_PATTERNS = [
   /^localhost$/i,
   /^127\./,
@@ -174,7 +242,10 @@ const PRIVATE_HOST_PATTERNS = [
 /**
  * Validates advertiser destination URLs against unsafe schemes and SSRF targets.
  */
-export function validateDestinationUrl(rawUrl: string): URL {
+export function validateDestinationUrl(
+  rawUrl: string,
+  options?: { allowLocalDevDestination?: boolean },
+): URL {
   let parsed: URL;
   try {
     parsed = new URL(rawUrl);
@@ -185,6 +256,10 @@ export function validateDestinationUrl(rawUrl: string): URL {
     throw new Error(`Unsafe destination URL protocol: ${parsed.protocol}`);
   }
   const host = parsed.hostname.toLowerCase();
+  const isLocalHost = host === "localhost" || host === "127.0.0.1";
+  if (isLocalHost && options?.allowLocalDevDestination) {
+    return parsed;
+  }
   if (PRIVATE_HOST_PATTERNS.some((re) => re.test(host))) {
     throw new Error("Destination URL cannot point to localhost or private network addresses");
   }

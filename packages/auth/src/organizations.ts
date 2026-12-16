@@ -28,6 +28,7 @@ export async function getUserOrganizations(db: Database, userId: string) {
       countryCode: organizations.countryCode,
       status: organizations.status,
       capabilities: organizations.capabilities,
+      publisherOwnershipType: organizations.publisherOwnershipType,
       roleKey: organizationMemberships.roleKey,
       membershipStatus: organizationMemberships.membershipStatus,
     })
@@ -132,6 +133,7 @@ export async function createOrganization(
         entityType: input.entityType,
         countryCode: input.countryCode,
         capabilities: dedupedCapabilities,
+        publisherOwnershipType: input.publisherOwnershipType ?? "third_party",
       })
       .returning();
 

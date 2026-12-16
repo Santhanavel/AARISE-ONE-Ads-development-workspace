@@ -9,13 +9,19 @@ const PRIVATE_HOSTS = [
   /^::1$/,
 ];
 
-export function isSafeHttpUrl(rawUrl: string): boolean {
+export function isSafeHttpUrl(
+  rawUrl: string,
+  options?: { allowLocalhost?: boolean },
+): boolean {
   try {
     const parsed = new URL(rawUrl);
     if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
       return false;
     }
     const host = parsed.hostname.toLowerCase();
+    if (options?.allowLocalhost && (host === "localhost" || host === "127.0.0.1")) {
+      return true;
+    }
     if (PRIVATE_HOSTS.some((re) => re.test(host))) {
       return false;
     }

@@ -16,6 +16,21 @@ export default function LoginPage() {
   const [needsMfa, setNeedsMfa] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
+  const [seedInfo, setSeedInfo] = React.useState<string | null>(null);
+
+  async function seedLocalAccounts() {
+    setError(null);
+    const res = await fetch("/api/v1/dev/local-seed", { method: "POST" });
+    const json = await res.json();
+    if (!res.ok) {
+      setError(json?.error?.message ?? "Local seed unavailable");
+      return;
+    }
+    const a = json.data.accounts;
+    setSeedInfo(
+      `Seeded! Admin: ${a.superAdmin.email} (TOTP now: ${a.superAdmin.currentTotp}) | Adv: ${a.advertiser.email} | ExtPub: ${a.externalPublisher.email} | IWin: ${a.iwinPublisher.email}`,
+    );
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -110,6 +125,19 @@ export default function LoginPage() {
               Create an account
             </Link>
           </p>
+
+          <div className="mt-5 pt-4 border-t border-slate-100 space-y-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full"
+              onClick={seedLocalAccounts}
+            >
+              Initialize Local Dev Accounts (Dev Only)
+            </Button>
+            {seedInfo && <Alert variant="info">{seedInfo}</Alert>}
+          </div>
         </CardContent>
       </Card>
     </div>

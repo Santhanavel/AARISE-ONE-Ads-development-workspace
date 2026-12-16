@@ -25,7 +25,7 @@ export interface AariseSdkConfig {
 export interface MountSlotOptions {
   adUnitId: string;
   container: HTMLElement | string;
-  supportedFormats?: Array<"image_banner" | "native" | "text" | "sponsored_listing">;
+  supportedFormats?: Array<"image_banner" | "video" | "native" | "text" | "sponsored_listing">;
   contextCategory?: string;
   placementContext?: string;
   deviceClass?: "desktop" | "mobile" | "tablet";
@@ -193,7 +193,7 @@ export class AariseAdsClient {
         }
 
         const token = data.deliveryToken;
-        if (!isSafeHttpUrl(data.ad.destinationUrl)) {
+        if (!isSafeHttpUrl(data.ad.destinationUrl, { allowLocalhost: Boolean(this.config.testMode) })) {
           options.onNoFill?.("UNSAFE_DESTINATION");
           return;
         }

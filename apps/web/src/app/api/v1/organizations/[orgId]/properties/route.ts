@@ -33,7 +33,9 @@ export async function POST(
     const body = CreatePropertySchema.parse(await req.json());
     const db = await getDb(config);
     const auth = await requireAuth(db);
-    const property = await createProperty(db, orgId, auth.user.id, body, ctx);
+    const property = await createProperty(db, orgId, auth.user.id, body, ctx, {
+      allowLocalDevDomain: config.APP_ENV === "development" && config.SANDBOX_MODE,
+    });
     return jsonSuccess({ property }, 201, ctx.requestId);
   } catch (err) {
     return jsonError(err, ctx.requestId);

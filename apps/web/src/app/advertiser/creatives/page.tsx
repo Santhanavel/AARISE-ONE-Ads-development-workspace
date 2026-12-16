@@ -35,7 +35,7 @@ function CreativesInner() {
   const [campaigns, setCampaigns] = React.useState<{ id: string; name: string }[]>([]);
   const [campaignId, setCampaignId] = React.useState("");
   const [name, setName] = React.useState("");
-  const [format, setFormat] = React.useState<"text" | "native" | "image_banner" | "sponsored_listing">("text");
+  const [format, setFormat] = React.useState<"text" | "native" | "image_banner" | "video" | "sponsored_listing">("text");
   const [headline, setHeadline] = React.useState("");
   const [body, setBody] = React.useState("");
   const [ctaText, setCtaText] = React.useState("Learn More");
@@ -182,6 +182,7 @@ function CreativesInner() {
                             | "text"
                             | "native"
                             | "image_banner"
+                            | "video"
                             | "sponsored_listing",
                         )
                       }
@@ -190,6 +191,7 @@ function CreativesInner() {
                       <option value="text">Text Ad</option>
                       <option value="native">Native Card</option>
                       <option value="image_banner">Image Banner</option>
+                      <option value="video">Video</option>
                       <option value="sponsored_listing">Sponsored Listing</option>
                     </select>
                   </div>

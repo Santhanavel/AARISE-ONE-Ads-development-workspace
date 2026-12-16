@@ -213,6 +213,7 @@ export type UpdateCampaignRequest = z.infer<typeof UpdateCampaignSchema>;
 
 export const CreativeFormatSchema = z.enum([
   "image_banner",
+  "video",
   "native",
   "text",
   "sponsored_listing",
@@ -231,11 +232,11 @@ export const CreateCreativeSchema = z
     assetId: UuidSchema.nullable().optional(),
   })
   .superRefine((data, ctx) => {
-    if (data.format === "image_banner" && !data.assetId) {
+    if ((data.format === "image_banner" || data.format === "video") && !data.assetId) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["assetId"],
-        message: "An uploaded image assetId is required for image_banner creatives",
+        message: "An uploaded media assetId is required for image_banner and video creatives",
       });
     }
   });

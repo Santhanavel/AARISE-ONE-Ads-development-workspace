@@ -124,22 +124,30 @@ export async function createProperty(
   userId: string,
   input: CreatePropertyRequest,
   ctx: RequestContext,
+  options?: { allowLocalDevDomain?: boolean },
 ) {
   const membership = await getOrgMembership(db, organizationId, userId);
   requireOrgPermission(membership, PERMISSIONS.PUBLISHER_PROPERTY_MANAGE);
 
   await assertPublisherOrgAndMarket(db, organizationId);
 
-  let normalizedDomainOrPkg = input.domainOrPackage.trim();
+  let normalizedDomainOrPkg = input.domainOrPackage.trim().toLowerCase();
   if (input.propertyType === "website") {
-    try {
-      normalizedDomainOrPkg = normalizeAndValidateDomain(input.domainOrPackage);
-    } catch (err) {
-      throw new AuthError(
-        "INVALID_DOMAIN",
-        err instanceof Error ? err.message : "Invalid website domain",
-        400,
-      );
+    const isLocalDevDomain =
+      options?.allowLocalDevDomain &&
+      (normalizedDomainOrPkg === "localhost" ||
+        normalizedDomainOrPkg.endsWith(".localhost") ||
+        normalizedDomainOrPkg.endsWith(".local"));
+    if (!isLocalDevDomain) {
+      try {
+        normalizedDomainOrPkg = normalizeAndValidateDomain(input.domainOrPackage);
+      } catch (err) {
+        throw new AuthError(
+          "INVALID_DOMAIN",
+          err instanceof Error ? err.message : "Invalid website domain",
+          400,
+        );
+      }
     }
   }
 
@@ -171,7 +179,7 @@ export async function createProperty(
       organizationId,
       blockedCategories: [...SENSITIVE_AD_CATEGORIES],
       blockedAdvertiserOrgIds: [],
-      allowedFormats: ["image_banner", "native", "text", "sponsored_listing"],
+      allowedFormats: ["image_banner", "video", "native", "text", "sponsored_listing"],
       sensitiveCategoriesBlocked: true,
       updatedBy: userId,
     });
@@ -285,6 +293,7 @@ export async function verifyPropertyOwnership(
     dnsResolver?: DnsResolver;
     httpFetcher?: HttpFetcher;
     appVerifier?: AppOwnershipVerifier;
+    allowLocalDevDomain?: boolean;
   },
 ) {
   const membership = await getOrgMembership(db, organizationId, userId);
@@ -328,13 +337,24 @@ export async function verifyPropertyOwnership(
 
   let outcome;
   if (property.propertyType === "website") {
-    outcome = await verifyDomainOwnership({
-      method: challenge.method as "dns_txt" | "html_meta" | "verification_file",
-      domain: property.domainOrPackage,
-      expectedToken: challenge.token,
-      dnsResolver: deps?.dnsResolver,
-      httpFetcher: deps?.httpFetcher,
-    });
+    const isLocalDevDomain =
+      deps?.allowLocalDevDomain &&
+      (property.domainOrPackage === "localhost" ||
+        property.domainOrPackage.endsWith(".localhost") ||
+        property.domainOrPackage.endsWith(".local"));
+
+    if (isLocalDevDomain) {
+      // Safe development-only verification adapter for local domains (never active in staging/prod)
+      outcome = { verified: true };
+    } else {
+      outcome = await verifyDomainOwnership({
+        method: challenge.method as "dns_txt" | "html_meta" | "verification_file",
+        domain: property.domainOrPackage,
+        expectedToken: challenge.token,
+        dnsResolver: deps?.dnsResolver,
+        httpFetcher: deps?.httpFetcher,
+      });
+    }
   } else {
     const appVerifier = deps?.appVerifier ?? new SandboxAppOwnershipVerifier();
     outcome = await appVerifier.verify({

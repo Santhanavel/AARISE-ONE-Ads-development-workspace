@@ -30,7 +30,7 @@ function AdUnitsInner() {
   const [propertyId, setPropertyId] = React.useState("");
   const [name, setName] = React.useState("");
   const [placementType, setPlacementType] = React.useState<
-    "banner" | "native_card" | "text_block" | "sponsored_listing"
+    "banner" | "video" | "native_card" | "text_block" | "sponsored_listing"
   >("native_card");
   const [error, setError] = React.useState<string | null>(null);
 
@@ -81,11 +81,13 @@ function AdUnitsInner() {
         supportedFormats: [
           placementType === "banner"
             ? "image_banner"
-            : placementType === "native_card"
-              ? "native"
-              : placementType === "text_block"
-                ? "text"
-                : "sponsored_listing",
+            : placementType === "video"
+              ? "video"
+              : placementType === "native_card"
+                ? "native"
+                : placementType === "text_block"
+                  ? "text"
+                  : "sponsored_listing",
         ],
         testModeEnabled: true,
       }),
@@ -155,6 +157,7 @@ function AdUnitsInner() {
                       setPlacementType(
                         e.target.value as
                           | "banner"
+                          | "video"
                           | "native_card"
                           | "text_block"
                           | "sponsored_listing",
@@ -164,6 +167,7 @@ function AdUnitsInner() {
                   >
                     <option value="native_card">Native Card</option>
                     <option value="banner">Banner</option>
+                    <option value="video">Video</option>
                     <option value="text_block">Text Block</option>
                     <option value="sponsored_listing">Sponsored Listing</option>
                   </select>

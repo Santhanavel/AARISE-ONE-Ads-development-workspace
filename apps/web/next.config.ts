@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ["@electric-sql/pglite"],
   transpilePackages: [
     "@aarise/admin",
     "@aarise/advertiser",
@@ -12,6 +13,8 @@ const nextConfig: NextConfig = {
     "@aarise/delivery",
     "@aarise/domain",
     "@aarise/finance",
+    "@aarise/iwin-adapter",
+    "@aarise/sdk-web",
   ],
 };
 
